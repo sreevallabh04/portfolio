@@ -28,19 +28,21 @@ export const PROFILE = {
   period: 'Sep. 2022 - June 2027',
   tagline:
     'AI Engineer building RAG systems, time-series forecasting models and LLM agents in production',
-  bannerImage: '/hero-sree.jpg',
+  // A 3:4 portrait; the recruiter hero lays it out as one (see Dashboard).
+  bannerImage: '/hero-sree-night.jpg',
   // Body-heat regions for the hero's synthetic thermal view, hand-placed for
   // this photo in image coordinates (0..1). Replace them with the photo.
-  // base/gain: heat = base + luminance * gain, so skin runs hotter than hair.
+  // base/gain: heat = base + luminance * gain, so skin runs hotter than hair
+  // and the white T-shirt (bright, low gain) stays cooler than the face.
   bannerHeat: [
-    { x: 0.7575, y: 0.42, rx: 0.12, ry: 0.19, base: 0.36, gain: 0.95 }, // head
-    { x: 0.78, y: 0.35, rx: 0.1, ry: 0.14, base: 0.5, gain: 0.5 }, // hair
-    { x: 0.7, y: 0.456, rx: 0.06, ry: 0.14, base: 0.42, gain: 0.85 }, // face
-    { x: 0.728, y: 0.589, rx: 0.05, ry: 0.08, base: 0.5, gain: 0.8 }, // neck
-    { x: 0.759, y: 0.844, rx: 0.2, ry: 0.26, base: 0.42, gain: 0.5 }, // torso
-    { x: 0.434, y: 0.828, rx: 0.025, ry: 0.06, base: 0.45, gain: 0.8 }, // boat, left
-    { x: 0.473, y: 0.783, rx: 0.022, ry: 0.05, base: 0.45, gain: 0.8 },
-    { x: 0.539, y: 0.791, rx: 0.022, ry: 0.05, base: 0.45, gain: 0.8 },
+    { x: 0.531, y: 0.49, rx: 0.068, ry: 0.08, base: 0.44, gain: 0.9 }, // head
+    { x: 0.53, y: 0.435, rx: 0.06, ry: 0.03, base: 0.5, gain: 0.5 }, // hair
+    { x: 0.532, y: 0.502, rx: 0.046, ry: 0.048, base: 0.54, gain: 0.9 }, // face
+    { x: 0.53, y: 0.557, rx: 0.03, ry: 0.022, base: 0.56, gain: 0.8 }, // neck
+    { x: 0.54, y: 0.7, rx: 0.17, ry: 0.16, base: 0.46, gain: 0.25 }, // torso
+    { x: 0.377, y: 0.805, rx: 0.03, ry: 0.03, base: 0.56, gain: 0.8 }, // right hand
+    { x: 0.65, y: 0.8, rx: 0.025, ry: 0.03, base: 0.52, gain: 0.6 }, // left hand
+    { x: 0.48, y: 0.92, rx: 0.11, ry: 0.07, base: 0.36, gain: 0.3 }, // legs
   ],
 };
 

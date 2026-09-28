@@ -92,8 +92,10 @@ const Dashboard = () => {
         top padding keeps the first line clear of the navbar.
       */}
       {/*
-        The photo is landscape with the subject on the right. On wide screens it
-        fills the hero behind the copy; on phones it takes the top of the hero
+        The photo is a low-resolution portrait, too narrow to fill a wide hero
+        without cropping and blurring it. From lg up it is a 3:4 panel on the
+        right at close to its native size, feathered into a heavily blurred copy
+        of itself that fills the frame. Below lg it takes the top of the hero
         and fades to black, so the name never sits on the face.
       */}
       {/*
@@ -107,9 +109,18 @@ const Dashboard = () => {
         ref={heroRef}
         className="relative flex min-h-[40rem] w-full items-end overflow-hidden pt-20 md:min-h-[70vh] lg:min-h-[80vh]"
       >
+        <img
+          src={PROFILE.bannerImage}
+          alt=""
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 hidden h-full w-full scale-110 object-cover blur-3xl transition-opacity duration-700 lg:block ${
+            thermal ? 'opacity-15' : 'opacity-70'
+          }`}
+        />
+        <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-black from-20% via-black/60 via-55% to-transparent lg:block" />
         <div
           ref={mediaRef}
-          className="absolute inset-x-0 top-0 h-[62%] overflow-hidden will-change-transform md:inset-0 md:h-full"
+          className="hero-panel absolute inset-x-0 top-0 h-[62%] overflow-hidden will-change-transform lg:left-auto lg:z-[1] lg:h-full lg:w-auto lg:aspect-[3/4]"
         >
           <ThermalPhoto
             src={PROFILE.bannerImage}
@@ -117,16 +128,15 @@ const Dashboard = () => {
             hostRef={heroRef}
             full={thermal}
             onReady={setThermalReady}
-            imgClassName="h-full w-full object-cover object-[80%_35%] md:object-[85%_center]"
+            imgClassName="h-full w-full object-cover object-[50%_75%] lg:object-center"
           />
-          <div className="absolute inset-x-0 -bottom-px h-[53%] bg-gradient-to-b from-transparent to-black md:hidden" />
+          <div className="absolute inset-x-0 -bottom-px h-[53%] bg-gradient-to-b from-transparent to-black lg:hidden" />
         </div>
-        <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-black via-black/75 to-transparent md:block" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/90 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-[2] h-28 bg-gradient-to-b from-black/90 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-32 bg-gradient-to-t from-black to-transparent" />
 
         {thermalReady && (
-          <div className="absolute right-4 top-[4.75rem] z-20 flex flex-col items-end gap-2 md:bottom-[6%] md:right-[5%] md:top-auto md:flex-col-reverse">
+          <div className="absolute right-4 top-[4.75rem] z-20 flex flex-col items-end gap-2 lg:bottom-[6%] lg:right-[5%] lg:top-auto lg:flex-col-reverse">
             <button
               type="button"
               aria-pressed={thermal}
@@ -144,7 +154,7 @@ const Dashboard = () => {
               {/* Phones get the scale inside the chip; the caption panel would cover the face. */}
               <span
                 aria-hidden="true"
-                className={`ironbow-ramp h-1 rounded-full transition-all duration-500 md:hidden ${
+                className={`ironbow-ramp h-1 rounded-full transition-all duration-500 lg:hidden ${
                   thermal ? 'w-12 opacity-100' : '-ml-2.5 w-0 opacity-0'
                 }`}
               />
@@ -154,7 +164,7 @@ const Dashboard = () => {
             </button>
             <div
               className={`hidden w-60 rounded-xl bg-black/55 p-3 text-right ring-1 ring-white/10 backdrop-blur-md transition-[opacity,transform,visibility] duration-500 ${
-                thermal ? 'visible translate-y-0 opacity-100 md:block' : 'invisible translate-y-1 opacity-0 md:block'
+                thermal ? 'visible translate-y-0 opacity-100 lg:block' : 'invisible translate-y-1 opacity-0 lg:block'
               }`}
             >
               <div className="flex items-center gap-2 font-mono text-[10px] text-white/60" aria-hidden="true">
