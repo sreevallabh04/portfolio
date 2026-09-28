@@ -106,6 +106,7 @@ const SimpleContentRow = ({ title, items, isSkills, onProjectClick }) => {
 
   return (
     <section
+      data-reveal
       className="relative py-6"
       onMouseEnter={() => setIsHoveringRow(true)}
       onMouseLeave={() => {
@@ -128,7 +129,12 @@ const SimpleContentRow = ({ title, items, isSkills, onProjectClick }) => {
         >
           {isSkills
             ? items.map((category, categoryIndex) => (
-                <div key={category.title || categoryIndex} className="flex-shrink-0">
+                <div
+                  key={category.title || categoryIndex}
+                  data-reveal-child
+                  className="flex-shrink-0"
+                  style={{ '--i': Math.min(categoryIndex, 6) }}
+                >
                   <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-white/60">
                     {category.title}
                   </h3>
@@ -169,8 +175,15 @@ const SimpleContentRow = ({ title, items, isSkills, onProjectClick }) => {
             : items.map((item, index) => {
                 const isHovered = hoveredIndex === index;
                 return (
-                  <motion.div
+                  // The wrapper carries the scroll-in stagger so its transform
+                  // never fights framer-motion's hover transform on the card.
+                  <div
                     key={item.title || index}
+                    data-reveal-child
+                    className="flex-shrink-0"
+                    style={{ '--i': Math.min(index, 6) }}
+                  >
+                  <motion.div
                     role="button"
                     tabIndex={0}
                     aria-label={item.title}
@@ -279,6 +292,7 @@ const SimpleContentRow = ({ title, items, isSkills, onProjectClick }) => {
                       )}
                     </AnimatePresence>
                   </motion.div>
+                  </div>
                 );
               })}
         </div>

@@ -13,7 +13,7 @@ const PublicationBanner = () => {
   if (PUBLICATIONS.length === 0) return null;
 
   return (
-    <section className="py-6" aria-labelledby="publications-heading">
+    <section data-reveal className="py-6" aria-labelledby="publications-heading">
       <h2 id="publications-heading" className="mb-4 text-xl font-bold text-white sm:text-2xl">
         Published Research
       </h2>
@@ -22,8 +22,12 @@ const PublicationBanner = () => {
         {PUBLICATIONS.map((paper) => (
           <li
             key={paper.doi}
+            data-live
             className="relative overflow-hidden rounded-2xl border border-red-500/25 bg-gradient-to-br from-red-950/50 via-zinc-900 to-zinc-900"
           >
+            {/* A comet of light running round the edge (motion.css) */}
+            <span aria-hidden="true" className="pub-beam" />
+
             {/* Glow */}
             <div
               aria-hidden="true"
