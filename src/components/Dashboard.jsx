@@ -5,8 +5,9 @@ import { Github, FileText, ArrowRight } from 'lucide-react';
 import SimpleContentRow from '@/components/SimpleContentRow';
 import ProjectModal from '@/components/ProjectModal';
 import PublicationBanner from '@/components/PublicationBanner';
-import TapeMarquee from '@/components/motion/TapeMarquee';
-import { useHeroParallax, useScrollReveal } from '@/components/motion/useScrollMotion';
+import ThermalPhoto from '@/components/motion/ThermalPhoto';
+import { THERMAL_RANGE } from '@/components/motion/thermal';
+import { useHeroParallax } from '@/components/motion/useScrollMotion';
 import '@/components/motion/motion.css';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,45 +19,16 @@ import {
   SKILL_CATEGORIES,
 } from '@/data/portfolio';
 
-// What the work is, then what it is built with. Both lines restate content
-// that is on the page as real text, so the tapes can stay decorative.
-const TAPE_LINES = [
-  ['RAG systems', 'LLM agents', 'Time-series forecasting', 'Computer vision', 'Peer-reviewed research'],
-  SKILL_CATEGORIES.flatMap((category) => category.skills.map((skill) => skill.name)),
-];
-
-/** The name, one letter at a time. Screen readers get the plain name. */
-function SplitName({ text }) {
-  const words = text.split(' ');
-  const starts = words.map((_, w) => words.slice(0, w).join('').length);
-  return (
-    <span aria-hidden="true">
-      {words.map((word, w) => (
-        <React.Fragment key={w}>
-          {w > 0 && ' '}
-          <span className="split-word">
-            {[...word].map((char, c) => (
-              <span key={c} className="char-rise" style={{ '--i': starts[w] + c }}>
-                {char}
-              </span>
-            ))}
-          </span>
-        </React.Fragment>
-      ))}
-    </span>
-  );
-}
-
 const Dashboard = () => {
   const { profile } = useParams();
   const [selectedItem, setSelectedItem] = useState(null);
 
   const isRecruiter = profile === 'recruiter';
-  const pageRef = useRef(null);
   const heroRef = useRef(null);
   const mediaRef = useRef(null);
   const copyRef = useRef(null);
-  useScrollReveal(pageRef, isRecruiter);
+  const [thermalReady, setThermalReady] = useState(false);
+  const [thermal, setThermal] = useState(false);
   useHeroParallax(heroRef, mediaRef, copyRef, isRecruiter);
 
   const rows = useMemo(() => {
@@ -104,7 +76,6 @@ const Dashboard = () => {
 
   return (
     <motion.div
-      ref={pageRef}
       initial={false}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -126,10 +97,11 @@ const Dashboard = () => {
         and fades to black, so the name never sits on the face.
       */}
       {/*
-        Title sequence: the photo pushes in, a red light leak crosses the
-        frame, the N powers on and the name rises letter by letter. On scroll
-        the photo drifts slower than the page (useHeroParallax). The phone fade
-        lives inside the photo's wrapper so the two move together.
+        The photo doubles as a demo of the research: ThermalPhoto draws a
+        synthetic thermal layer over it in WebGL (a scan on load, a lens under
+        the cursor, and a full-frame view from the toggle). The <img> inside is
+        always the real photo. The phone fade lives inside the photo's wrapper
+        so the two move together under the parallax.
       */}
       <header
         ref={heroRef}
@@ -137,44 +109,98 @@ const Dashboard = () => {
       >
         <div
           ref={mediaRef}
-          aria-hidden="true"
           className="absolute inset-x-0 top-0 h-[62%] overflow-hidden will-change-transform md:inset-0 md:h-full"
         >
-          <img
+          <ThermalPhoto
             src={PROFILE.bannerImage}
-            alt=""
-            className="hero-push h-full w-full object-cover object-[80%_35%] md:object-[85%_center]"
+            blobs={PROFILE.bannerHeat}
+            hostRef={heroRef}
+            full={thermal}
+            onReady={setThermalReady}
+            imgClassName="h-full w-full object-cover object-[80%_35%] md:object-[85%_center]"
           />
           <div className="absolute inset-x-0 -bottom-px h-[53%] bg-gradient-to-b from-transparent to-black md:hidden" />
         </div>
-        <div className="absolute inset-0 hidden bg-gradient-to-r from-black via-black/75 to-transparent md:block" />
-        <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/90 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black to-transparent" />
-        <div className="hero-leak" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-black via-black/75 to-transparent md:block" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/90 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black to-transparent" />
+
+        {thermalReady && (
+          <div className="absolute right-4 top-[4.75rem] z-20 flex flex-col items-end gap-2 md:bottom-[6%] md:right-[5%] md:top-auto md:flex-col-reverse">
+            <button
+              type="button"
+              aria-pressed={thermal}
+              onClick={() => setThermal((on) => !on)}
+              className="rise-in flex items-center gap-2.5 rounded-full bg-black/50 px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/85 ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-black/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              style={{ animationDelay: '2.4s' }}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 rounded-full transition-all duration-500 ${
+                  thermal ? 'bg-orange-400 shadow-[0_0_10px_2px_rgba(251,146,60,0.75)]' : 'bg-white/50'
+                }`}
+              />
+              Thermal view
+              {/* Phones get the scale inside the chip; the caption panel would cover the face. */}
+              <span
+                aria-hidden="true"
+                className={`ironbow-ramp h-1 rounded-full transition-all duration-500 md:hidden ${
+                  thermal ? 'w-12 opacity-100' : '-ml-2.5 w-0 opacity-0'
+                }`}
+              />
+              <span className="sr-only">
+                : a synthetic thermal rendering of this photo, illustrating the idea behind my first-author paper
+              </span>
+            </button>
+            <div
+              className={`hidden w-60 rounded-xl bg-black/55 p-3 text-right ring-1 ring-white/10 backdrop-blur-md transition-[opacity,transform,visibility] duration-500 ${
+                thermal ? 'visible translate-y-0 opacity-100 md:block' : 'invisible translate-y-1 opacity-0 md:block'
+              }`}
+            >
+              <div className="flex items-center gap-2 font-mono text-[10px] text-white/60" aria-hidden="true">
+                <span>{THERMAL_RANGE[0]}°</span>
+                <span className="ironbow-ramp h-1.5 flex-1 rounded-full" />
+                <span>{THERMAL_RANGE[1]}°</span>
+              </div>
+              <a
+                href="#publications-heading"
+                className="mt-2 block text-[11px] leading-snug text-white/70 transition-colors hover:text-white"
+              >
+                Synthetic thermal from an ordinary photo: the idea behind my first-author paper ↓
+              </a>
+            </div>
+          </div>
+        )}
 
         <div ref={copyRef} className="relative z-10 w-full px-[4%] pb-10 md:px-[5%] md:pb-[6%]">
           <div className="max-w-xl lg:max-w-2xl">
-          <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.25em] text-red-500 sm:text-sm">
-            <span className="n-flicker netflix-font text-lg text-red-600">N</span>
-            <span className="kicker-track">{PROFILE.role}</span>
-          </p>
-          <h1
-            aria-label={PROFILE.name}
-            className="mb-4 text-4xl font-extrabold leading-none drop-shadow-lg sm:text-5xl md:text-6xl lg:text-7xl"
+          <p
+            className="rise-in mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.25em] text-red-500 sm:text-sm"
+            style={{ animationDelay: '0.15s' }}
           >
-            <SplitName text={PROFILE.name} />
+            <span className="netflix-font text-lg text-red-600">N</span>
+            {PROFILE.role}
+          </p>
+          <h1 className="mb-4 text-4xl font-extrabold leading-none drop-shadow-lg sm:text-5xl md:text-6xl lg:text-7xl">
+            {PROFILE.name.split(' ').map((word, i) => (
+              <span key={word} className="line-mask">
+                <span className="line-rise" style={{ '--d': `${0.3 + i * 0.09}s` }}>
+                  {word}
+                </span>
+              </span>
+            ))}
           </h1>
-          <p className="rise-in mb-2 text-sm text-white/60 sm:text-base" style={{ animationDelay: '0.7s' }}>
+          <p className="rise-in mb-2 text-sm text-white/60 sm:text-base" style={{ animationDelay: '0.75s' }}>
             {PROFILE.institution} &middot; {PROFILE.period}
           </p>
           <p
             className="rise-in mb-6 text-base text-white/90 drop-shadow-sm sm:text-lg md:text-xl"
-            style={{ animationDelay: '0.8s' }}
+            style={{ animationDelay: '0.85s' }}
           >
             {PROFILE.tagline}
           </p>
 
-          <div className="rise-in flex flex-wrap gap-3" style={{ animationDelay: '0.92s' }}>
+          <div className="rise-in flex flex-wrap gap-3" style={{ animationDelay: '0.95s' }}>
             <Button
               onClick={() => window.open(CONTACT.resume, '_blank', 'noopener,noreferrer')}
               className="flex items-center gap-2 rounded-md bg-white px-6 py-3 text-base font-semibold text-black transition-colors hover:bg-gray-200"
@@ -201,7 +227,6 @@ const Dashboard = () => {
         </div>
       </header>
 
-      <TapeMarquee lines={TAPE_LINES} />
 
       <div className="px-[4%] pb-16 md:px-[5%]">
         <PublicationBanner />

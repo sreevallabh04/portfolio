@@ -29,6 +29,19 @@ export const PROFILE = {
   tagline:
     'AI Engineer building RAG systems, time-series forecasting models and LLM agents in production',
   bannerImage: '/hero-sree.jpg',
+  // Body-heat regions for the hero's synthetic thermal view, hand-placed for
+  // this photo in image coordinates (0..1). Replace them with the photo.
+  // base/gain: heat = base + luminance * gain, so skin runs hotter than hair.
+  bannerHeat: [
+    { x: 0.7575, y: 0.42, rx: 0.12, ry: 0.19, base: 0.36, gain: 0.95 }, // head
+    { x: 0.78, y: 0.35, rx: 0.1, ry: 0.14, base: 0.5, gain: 0.5 }, // hair
+    { x: 0.7, y: 0.456, rx: 0.06, ry: 0.14, base: 0.42, gain: 0.85 }, // face
+    { x: 0.728, y: 0.589, rx: 0.05, ry: 0.08, base: 0.5, gain: 0.8 }, // neck
+    { x: 0.759, y: 0.844, rx: 0.2, ry: 0.26, base: 0.42, gain: 0.5 }, // torso
+    { x: 0.434, y: 0.828, rx: 0.025, ry: 0.06, base: 0.45, gain: 0.8 }, // boat, left
+    { x: 0.473, y: 0.783, rx: 0.022, ry: 0.05, base: 0.45, gain: 0.8 },
+    { x: 0.539, y: 0.791, rx: 0.022, ry: 0.05, base: 0.45, gain: 0.8 },
+  ],
 };
 
 /**
