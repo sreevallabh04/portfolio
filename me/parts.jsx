@@ -1,6 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { pretty } from './hub';
 
+const DRAWN = {
+  today: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  training: 'M6.5 6v12M3.5 9v6M17.5 6v12M20.5 9v6M6.5 12h11',
+  coach: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
+  food: 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7h-3V8c0-3 1.5-5 3-5v11',
+  goals: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  life: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 3.5a4 4 0 0 1 0 7M18 14.5a6 6 0 0 1 4 5.5v1',
+  setup: 'M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  more: 'M4 7h16M4 12h16M4 17h16',
+  run: 'M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 18h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7',
+  rest: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z',
+  done: 'm5 12.5 4.5 4.5L19 7.5',
+  missed: 'M6 6l12 12M18 6 6 18',
+  send: 'M12 20V4M5 11l7-7 7 7',
+  back: 'm15 5-7 7 7 7',
+  next: 'm9 5 7 7-7 7',
+};
+/** Always beside a word, or on a button that has its own name. */
+export const Icon = ({ of, size = 24 }) => <svg className="icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d={DRAWN[of]} /></svg>;
+export const Stats = ({ of }) => <dl className="stats">{of.filter((x) => x[1]).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
+export const Top = ({ title, sub, children }) => <div className="top"><div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{children}</div>;
 export const Panel = ({ title, side, wide, children }) => (
   <section className={wide ? 'panel wide' : 'panel'}>
     {title && <header><h2>{title}</h2>{side}</header>}
@@ -25,7 +46,7 @@ export const Form = ({ fields, go, label = 'Save' }) => {
   const submit = async (e) => {
     e.preventDefault();
     const form = e.currentTarget, v = {};
-    for (const [name, , type] of fields) { const t = String(new FormData(form).get(name) ?? '').trim(); if (t !== '') v[name] = type === 'number' ? Number(t) : t; }
+    for (const [name, , type] of fields) { const raw = String(new FormData(form).get(name) ?? ''), t = type === 'password' ? raw : raw.trim(); if (t !== '') v[name] = type === 'number' ? Number(t) : t; }
     setBusy(true);
     if (await go(v)) form.reset();
     setBusy(false);

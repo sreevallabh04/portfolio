@@ -31,3 +31,23 @@ export const setText = (s) => [s.kg != null && `${s.kg} kg`, s.reps != null && `
 const enough = (d) => (d < '2027-01-18' ? 2 : 3); // the plan starts with two or three habits
 export const shown = (habits) => { const by = {}; habits.forEach((h) => (by[h.day] ||= new Set()).add(h.habit)); return Object.entries(by).filter(([d, s]) => s.size >= enough(d)).length; };
 export const nextBirthday = (b, d) => { const at = (y) => { const [, m, dd] = b.split('-'); const t = `${y}-${m}-${dd}`; return m === '02' && dd === '29' && new Date(t).toISOString().slice(0, 10) !== t ? `${y}-02-28` : t; }; const y = +d.slice(0, 4); return at(y) < d ? at(y + 1) : at(y); };
+
+const at = (x) => Date.parse(x);
+export const ROUTINES = { lowerA: 'Lower A', push: 'Push', pull: 'Pull', lowerB: 'Lower B', upper: 'Upper' };
+const called = (v) => ROUTINES[v] ?? (v.startsWith('run') ? `Run ${v.slice(4) || 3} km` : 'Rest');
+export const isRun = (w) => w.exercises.some((e) => e.sets.some((s) => s.km > 0)) && !w.exercises.some((e) => e.sets.some((s) => s.reps > 0));
+export const ran = (w) => { const s = w.exercises.flatMap((e) => e.sets).filter((x) => x.km > 0); return { km: sum(s, 'km'), sec: s.reduce((n, x) => n + (x.sec ?? 0), 0) }; };
+export const minutes = (w) => Math.max(0, Math.round((Date.parse(`${w.ended}Z`) - Date.parse(`${w.started}Z`)) / 60000));
+export const moved = (w) => Math.round(w.exercises.flatMap((e) => e.sets).reduce((n, s) => n + (s.type === 'warmup' ? 0 : (s.kg ?? 0) * (s.reps ?? 0)), 0));
+
+/** One day of training: what Ballast worked out, what was asked for since then, and what is already done. */
+export function planned(h, day, d) {
+  const p = h.plan[0], known = p?.days.find((x) => x.day === day), title = known?.title ?? SPLIT[weekday(day)];
+  const ask = h.asked.find((c) => c.kind === 'day' && c.day === day && (!p || at(c.made) > at(p.at)));
+  const name = ask ? called(ask.value) : title, run = /run/i.test(name), rest = name === 'Rest';
+  const mine = h.workouts.filter((w) => w.started.slice(0, 10) === day), did = mine.find((w) => (run ? isRun(w) : w.title === name)) ?? (rest ? mine[0] : undefined);
+  const state = did || known?.state === 'done' ? 'done' : rest ? 'rest' : day < d ? 'missed' : 'planned';
+  return { day, name, run, rest, state, did, why: ask ? 'You changed this day. Ballast rearranges the rest of the week the next time it’s online.' : known?.why ?? '', exercises: ask ? [] : known?.exercises ?? [], known: Boolean(known), asked: h.asked.find((c) => c.kind === 'day' && c.day === day) };
+}
+export const kmPerWeek = (workouts, d, n = 12) =>
+  Array.from({ length: n }, (_, i) => shift(monday(d), (i - n + 1) * 7)).map((m) => ({ x: m, y: Math.round(workouts.filter((w) => monday(w.started.slice(0, 10)) === m).reduce((k, w) => k + ran(w).km, 0) * 10) / 10 }));
