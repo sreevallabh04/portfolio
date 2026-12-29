@@ -11,6 +11,12 @@
   command = "npm ci --include=dev && npx vite build"
   publish = "dist"
 
+# The private hub. Its data sits behind a login that the database checks.
+[[redirects]]
+  from = "/me/*"
+  to = "/me/index.html"
+  status = 200
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
@@ -31,3 +37,10 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), interest-cohort=()"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+
+[[headers]]
+  for = "/me/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-cache"
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://*.supabase.co; manifest-src 'self'; form-action 'self' https://*.supabase.co; base-uri 'none'; frame-ancestors 'none'"

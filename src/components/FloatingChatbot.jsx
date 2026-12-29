@@ -2,16 +2,8 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, Minimize2, Maximize2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { SYSTEM_PROMPT } from '@/lib/knowledgeBase';
+import { askAI } from '@/lib/ai';
 import emailjs from '@emailjs/browser';
-
-/**
- * NOTE ON SECURITY: Vite inlines every VITE_* variable into the client bundle,
- * so this key is readable by any visitor and can be used to spend your Groq
- * quota. The durable fix is to move this call behind a serverless function that
- * holds the key server-side. Until then, keep a tight spend cap on the key.
- */
-const GROQ_API_KEY = import.meta.env.VITE_GROQ_API_KEY;
 
 const FloatingChatbot = () => {
 
@@ -181,13 +173,8 @@ const FloatingChatbot = () => {
     };
   }, []);
 
-  // AI response via Groq
+  // AI response, by way of the server
   const getAIResponse = async (userMessage, conversationMsgs) => {
-    if (!GROQ_API_KEY) {
-      // Without a key the fetch returned 401 and surfaced as a generic failure.
-      throw new Error('Groq API key is not configured');
-    }
-
     const chatHistory = conversationMsgs
       .filter((m) => m.id !== 'greeting')
       .map((m) => ({
@@ -195,30 +182,8 @@ const FloatingChatbot = () => {
         content: m.content,
       }));
 
-    const apiMessages = [
-      { role: 'system', content: SYSTEM_PROMPT },
-      ...chatHistory,
-      { role: 'user', content: userMessage },
-    ];
-
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${GROQ_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
-        messages: apiMessages,
-        temperature: 0.7,
-        max_tokens: 400,
-        top_p: 0.9,
-      }),
-    });
-
-    if (!response.ok) throw new Error(`Groq API error: ${response.status}`);
-    const data = await response.json();
-    return data.choices?.[0]?.message?.content || "I don't have that information right now.";
+    const text = await askAI({ messages: [...chatHistory, { role: 'user', content: userMessage }] });
+    return text || "I don't have that information right now.";
   };
 
   const handleSendMessage = async () => {

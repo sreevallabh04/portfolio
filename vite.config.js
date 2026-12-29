@@ -82,6 +82,8 @@ export default defineConfig(({ mode }) => {
 			minify: 'terser',
 			sourcemap: false,
 			rollupOptions: {
+				// The private hub at /me/ is its own small page and shares none of the site's code.
+				input: { main: path.resolve(__dirname, 'index.html'), me: path.resolve(__dirname, 'me/index.html') },
 				output: {
 					// Function form rather than the object form. The object form
 					// only matches a package imported by that exact specifier, so a
