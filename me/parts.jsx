@@ -3,6 +3,7 @@ import { pretty } from './hub';
 
 const DRAWN = {
   today: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  week: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4',
   training: 'M6.5 6v12M3.5 9v6M17.5 6v12M20.5 9v6M6.5 12h11',
   coach: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
   food: 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7h-3V8c0-3 1.5-5 3-5v11',
@@ -22,8 +23,8 @@ const DRAWN = {
 export const Icon = ({ of, size = 24 }) => <svg className="icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d={DRAWN[of]} /></svg>;
 export const Stats = ({ of }) => <dl className="stats">{of.filter((x) => x[1]).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
 export const Top = ({ title, sub, children }) => <div className="top"><div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{children}</div>;
-export const Panel = ({ title, side, wide, children }) => (
-  <section className={wide ? 'panel wide' : 'panel'}>
+export const Panel = ({ title, side, wide, kind, children }) => (
+  <section className={`panel${wide ? ' wide' : ''}${kind ? ` ${kind}` : ''}`}>
     {title && <header><h2>{title}</h2>{side}</header>}
     {children}
   </section>

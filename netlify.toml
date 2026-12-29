@@ -43,4 +43,4 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-cache"
-    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://*.supabase.co; manifest-src 'self'; form-action 'self' https://*.supabase.co; base-uri 'none'; frame-ancestors 'none'"
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://*.supabase.co; manifest-src 'self'; font-src 'self'; form-action 'self' https://*.supabase.co; base-uri 'none'; frame-ancestors 'none'"

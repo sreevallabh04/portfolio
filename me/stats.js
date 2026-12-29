@@ -1,4 +1,5 @@
-import { shift } from './hub';
+import { pretty, shift } from './hub';
+import { pace } from './track';
 
 export const HABITS = {
   train: ['Train', 'The planned lift or run', '10 squats, 10 push-ups, 10 bridges, twice'],
@@ -48,6 +49,22 @@ export function planned(h, day, d) {
   const mine = h.workouts.filter((w) => w.started.slice(0, 10) === day), did = mine.find((w) => (run ? isRun(w) : w.title === name)) ?? (rest ? mine[0] : undefined);
   const state = did || known?.state === 'done' ? 'done' : rest ? 'rest' : day < d ? 'missed' : 'planned';
   return { day, name, run, rest, state, did, why: ask ? 'You changed this day. Ballast rearranges the rest of the week the next time it’s online.' : known?.why ?? '', exercises: ask ? [] : known?.exercises ?? [], known: Boolean(known), asked: h.asked.find((c) => c.kind === 'day' && c.day === day) };
+}
+/** Everything on one day, in order: tasks, the workout and birthdays. Today also carries what is overdue. */
+export function agenda(h, day, d) {
+  const t = planned(h, day, d), goal = (i) => h.goals.find((g) => g.id === i.goal)?.title;
+  const list = h.items.filter((i) => i.area === 'task' && i.due && i.status !== 'dropped' && (i.due === day || (day === d && i.due < d && i.status === 'open')))
+    .map((i) => ({ key: i.id, id: i.id, title: i.title, time: i.starts?.slice(0, 5) ?? '', done: i.status === 'done', late: i.due < day, sub: i.due < day ? `Since ${pretty(i.due)}` : goal(i) }));
+  if (!t.rest || t.did) list.push({ key: 'train', train: true, title: t.did?.title ?? t.name, time: t.did?.started.slice(11, 16) ?? (t.run ? '' : '06:30'), done: t.state === 'done', missed: t.state === 'missed', href: t.did ? `#training/${t.did.id}` : `#training/${day}` });
+  h.people.forEach((p) => p.birthday && nextBirthday(p.birthday, day) === day && list.push({ key: p.id, title: `${p.name}’s birthday`, time: '', mark: true }));
+  return list.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+}
+/** The best set of every lift, newest records first, and the longest and fastest runs. */
+export function bests(workouts) {
+  const top = {};
+  for (const w of workouts) for (const e of w.exercises) for (const s of e.sets) { const m = best([s]); if (m && (!top[e.name] || m > top[e.name].m)) top[e.name] = { name: e.name, m, text: `${s.kg} kg x ${s.reps}`, day: w.started.slice(0, 10), id: w.id }; }
+  const lift = Object.values(top).sort((a, b) => b.day.localeCompare(a.day)), runs = workouts.map((w) => ({ w, ...ran(w) })).filter((r) => r.km > 0), far = [...runs].sort((a, b) => b.km - a.km)[0], quick = runs.filter((r) => r.km >= 1 && r.sec > 0).sort((a, b) => a.sec / a.km - b.sec / b.km)[0];
+  return [far && { name: 'Longest run', text: `${far.km.toFixed(2)} km`, day: far.w.started.slice(0, 10), id: far.w.id }, quick && { name: 'Fastest run', text: pace(quick.sec, quick.km), day: quick.w.started.slice(0, 10), id: quick.w.id }, ...lift].filter(Boolean);
 }
 export const kmPerWeek = (workouts, d, n = 12) =>
   Array.from({ length: n }, (_, i) => shift(monday(d), (i - n + 1) * 7)).map((m) => ({ x: m, y: Math.round(workouts.filter((w) => monday(w.started.slice(0, 10)) === m).reduce((k, w) => k + ran(w).km, 0) * 10) / 10 }));

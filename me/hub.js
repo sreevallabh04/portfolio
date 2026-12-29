@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { shift } from './hub-days.js';
 
 const url = import.meta.env.VITE_HUB_URL;
 const key = import.meta.env.VITE_HUB_KEY;
@@ -9,7 +10,8 @@ export const db = configured ? createClient(url, key, { auth: { flowType: 'pkce'
 
 const ZONE = 'Asia/Kolkata';
 export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format(new Date());
-export const shift = (day, n) => new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10);
+export { shift };
+export const nowIs = () => new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(new Date());
 export const pretty = (day, o = { day: 'numeric', month: 'short' }) => new Date(day.slice(0, 10)).toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' });
 
 const ok = ({ data, error }) => {
@@ -18,6 +20,8 @@ const ok = ({ data, error }) => {
 };
 export const rpc = async (name, args) => ok(await db.rpc(name, args));
 export const add = async (table, row) => ok(await db.from(table).insert(row));
+/** Adds rows and gives back their ids, so the whole lot can be taken out again. */
+export const addAll = async (table, rows) => ok(await db.from(table).insert(rows).select('id')).map((r) => r.id);
 export const put = async (table, row, onConflict) => ok(await db.from(table).upsert(row, { onConflict }));
 export const edit = async (table, id, row) => ok(await db.from(table).update(row).eq('id', id));
 export const remove = async (table, id) => ok(await db.from(table).delete().eq('id', id));

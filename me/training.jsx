@@ -1,24 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { add, coach, edit, pretty, remove, routeOf, shift } from './hub';
-import { Chart, Icon, Panel, Row, Stats, Top } from './parts';
-import { ROUTINES, isRun, kmPerWeek, lifts, minutes, monday, moved, perWeek, planned, ran, series, setText, smooth, strength, weekday } from './stats';
+import { Body, spoken, worked } from './body';
+import { Chart, Icon, Panel, Stats, Top } from './parts';
+import { ROUTINES, bests, isRun, kmPerWeek, lifts, minutes, monday, moved, perWeek, planned, ran, series, setText, smooth, strength, weekday } from './stats';
 import { clock, draw, facts, pace, read } from './track';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const SAYS = { done: 'Done', missed: 'Missed', planned: '', rest: '' };
-const look = (p) => (p.state === 'done' ? 'done' : p.state === 'missed' ? 'missed' : p.run ? 'run' : p.rest ? 'rest' : 'training');
 export const long = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
-
-/** Monday to Sunday at a glance. */
-export const Week = ({ h, d }) => (
-  <ol className="week">
-    {Array.from({ length: 7 }, (_, i) => planned(h, shift(monday(d), i), d)).map((p) => (
-      <li key={p.day} className={p.state} aria-current={p.day === d ? 'date' : undefined}>
-        <span>{DAYS[weekday(p.day)]}</span><i><Icon of={look(p)} size={20} /></i><small>{p.name}</small><span className="only-heard">{SAYS[p.state]}</span>
-      </li>
-    ))}
-  </ol>
-);
 
 export const Sets = ({ of }) => <ul className="sets">{of.map((e, i) => <li key={i}><span>{e.name}</span><small>{e.sets}</small></li>)}</ul>;
 
@@ -28,19 +17,33 @@ function Day({ p, d, act }) {
     return old ? edit('plan_changes', old.id, { value: v, made: new Date().toISOString() }) : add('plan_changes', { kind: 'day', day: p.day, value: v });
   }, 'Changed. Ballast rearranges the week when it’s next online.');
   return (
-    <details className={`day ${p.state}`} name="day">
-      <summary><i><Icon of={look(p)} size={20} /></i><span><strong>{p.name}</strong><small>{pretty(p.day, { weekday: 'long', day: 'numeric', month: 'short' })}</small></span><em>{p.day === d && p.state === 'planned' ? 'Today' : SAYS[p.state]}</em></summary>
+    <Panel title={p.name} side={<span className={`chip ${p.state}`}>{SAYS[p.state] || (p.day === d ? 'Today' : pretty(p.day, { weekday: 'long', day: 'numeric', month: 'short' }))}</span>}>
       {p.why && <p className="why">{p.why}</p>}
-      {p.exercises.length > 0 && <Sets of={p.exercises} />}
-      {p.did && <a className="button" href={`#training/${p.did.id}`}>See what you did</a>}
+      {p.exercises.length > 0 ? <Sets of={p.exercises} /> : p.rest ? <p className="none">Sleep, eat your protein, walk a little.</p> : !p.known && !p.did && <p className="none">Connect Ballast in Setup to see the sets and weights.</p>}
+      {p.did && <a className="button mint" href={`#training/${p.did.id}`}>See what you did</a>}
       {p.day >= d && p.state !== 'done' && <label><span>Change this day</span>
         <select value={old?.value ?? 'plan'} onChange={(e) => change(e.target.value)}>
           <option value="plan">As planned</option>{Object.entries(ROUTINES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
           {[...new Set([2, 3, 4, 5, 6, 8, 10, old?.value.startsWith('run ') && +old.value.slice(4)])].filter(Boolean).sort((a, b) => a - b).map((k) => <option key={k} value={`run ${k}`}>Run {k} km</option>)}
           <option value="rest">Rest</option>
         </select></label>}
-    </details>
+    </Panel>
   );
+}
+
+const Tabs = ({ of, on, set, label }) => <div className="tabs" role="group" aria-label={label}>{of.map(([k, t]) => <button key={k} aria-pressed={k === on} onClick={() => set(k)}>{t}</button>)}</div>;
+
+function Muscles({ h, d, p }) {
+  const [span, setSpan] = useState('day'), back = { week: -7, month: -30 }[span];
+  const lifts = back ? h.workouts.filter((w) => w.started.slice(0, 10) > shift(d, back)).flatMap((w) => w.exercises) : p.did?.exercises ?? p.exercises, sets = worked(lifts);
+  const eased = span === 'month' ? Object.fromEntries(Object.entries(sets).map(([k, v]) => [k, v / 4])) : sets;
+  return <Panel><Tabs label="Time" of={[['day', p.day === d ? 'Today' : 'This day'], ['week', 'Last 7 days'], ['month', 'Last 30']]} on={span} set={setSpan} /><div className="figure"><Body sets={eased} label={spoken(sets)} /></div><p className="under">{spoken(sets) || 'No lifting here.'}</p></Panel>;
+}
+
+function Records({ h }) {
+  const [tab, setTab] = useState('best'), [n, setN] = useState(7), all = tab === 'best' ? bests(h.workouts) : h.workouts.map((w) => ({ name: w.title, text: isRun(w) ? `${ran(w).km.toFixed(2)} km` : `${w.exercises.reduce((k, e) => k + e.sets.length, 0)} sets`, day: w.started.slice(0, 10), id: w.id }));
+  return <Panel><Tabs label="Records" of={[['best', 'Personal bests'], ['all', 'History']]} on={tab} set={(k) => { setTab(k); setN(7); }} />
+    <ul className="lines">{all.slice(0, n).map((x, i) => <li key={x.id + x.name + i}><a href={`#training/${x.id}`}><span>{x.name}</span><b>{x.text}</b><small>{pretty(x.day)}</small></a></li>)}</ul>{all.length > n && <button className="quiet" onClick={() => setN(n + 15)}>Show more</button>}{all.length === 0 && <p className="none">Your workouts and runs appear here.</p>}</Panel>;
 }
 
 const summary = (w) => {
@@ -70,7 +73,7 @@ const Route = ({ f, marks }) => {
 function One({ w, say }) {
   const run = isRun(w), [track, setTrack] = useState(null), [talk, setTalk] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => { let on = true; if (run) routeOf(w.id).then((r) => on && setTrack(read(r))).catch((e) => on && say(e.message)); return () => { on = false; }; }, [w.id, run, say]);
-  const f = track?.length > 1 ? facts(track) : null, slow = f && Math.max(...f.splits.map((s) => s.sec / s.km));
+  const parts = worked(w.exercises), f = track?.length > 1 ? facts(track) : null, slow = f && Math.max(...f.splits.map((s) => s.sec / s.km));
   const ask = async () => { setBusy(true); try { setTalk((await coach({ about: w.key })).answer); } catch (e) { say(e.message); } setBusy(false); };
   return (
     <>
@@ -82,6 +85,7 @@ function One({ w, say }) {
           {w.note && <p>{w.note}</p>}
           {talk ? <p className="said">{talk}</p> : <button disabled={busy} onClick={ask}>{busy ? 'The coach is looking' : 'What does the coach say?'}</button>}
         </Panel>
+        {!run && Object.keys(parts).length > 0 && <Panel><div className="figure"><Body sets={parts} /></div><p className="under">{spoken(parts)}</p></Panel>}
         {f && <Panel title="Route"><Route f={track} marks={f.marks} /></Panel>}
         {f?.splits.length > 0 && <Panel title="Splits"><table className="splits"><thead><tr><th>Km</th><th>Pace</th><th>Climb</th></tr></thead><tbody>
           {f.splits.map((s, i) => <tr key={i}><td>{s.km === 1 ? i + 1 : s.km.toFixed(2)}</td><td><i style={{ width: `${((s.sec / s.km) / slow) * 100}%` }}>{pace(s.sec, s.km)}</i></td><td>{Math.round(s.up)} m</td></tr>)}</tbody></table></Panel>}
@@ -92,17 +96,18 @@ function One({ w, say }) {
 }
 
 export function Training({ h, d, act, say, arg }) {
-  const names = lifts(h.workouts), [lift, setLift] = useState(names.find((x) => x === 'Bench Press (Barbell)') ?? names[0] ?? ''), [n, setN] = useState(6);
+  const names = lifts(h.workouts), [lift, setLift] = useState(names.find((x) => x === 'Bench Press (Barbell)') ?? names[0] ?? ''), [n, setN] = useState(6), asked = /^\d{4}-\d\d-\d\d$/.test(arg ?? '') ? arg : d, [day, setDay] = useState(asked);
   const one = arg && h.workouts.find((w) => w.id === arg); if (one) return <One key={one.id} w={one} say={say} />;
-  const p = h.plan[0], from = monday(d), days = Array.from({ length: 14 }, (_, i) => planned(h, shift(from, i), d)), week = h.workouts.filter((w) => monday(w.started.slice(0, 10)) === from);
-  const runs = h.workouts.filter((w) => ran(w).km > 0), km = (list) => list.reduce((k, w) => k + ran(w).km, 0), far = Math.max(0, ...runs.map((w) => ran(w).km));
+  const from = monday(day), days = Array.from({ length: 7 }, (_, i) => planned(h, shift(from, i), d)), p = days.find((x) => x.day === day), week = h.workouts.filter((w) => monday(w.started.slice(0, 10)) === from);
+  const runs = h.workouts.filter((w) => ran(w).km > 0), km = (list) => list.reduce((k, w) => k + ran(w).km, 0), far = Math.max(0, ...runs.map((w) => ran(w).km)), kg = week.reduce((k, w) => k + moved(w), 0);
   return (
     <>
-      <Top title="Training" sub={p?.note || `${week.length} done this week.`} />
-      {!p && <p className="hint">Connect Ballast in Setup, and the plan here shows every set and moves by itself when you miss a day.</p>}
+      <Top title="Training" sub={h.plan[0]?.note} />
+      <section className="panel board"><header><h2>{from === monday(d) ? 'This week' : `Week of ${pretty(from)}`} <small>{days.filter((x) => x.state === 'done').length} of {days.filter((x) => !x.rest).length} done{kg > 0 && `, ${kg.toLocaleString('en-IN')} kg lifted`}</small></h2>
+        <div className="step"><button className="round small" aria-label="Week before" onClick={() => setDay(shift(day, -7))}><Icon of="back" size={20} /></button><button className="round small" aria-label="Week after" onClick={() => setDay(shift(day, 7))}><Icon of="next" size={20} /></button></div></header>
+        <ol>{days.map((x) => <li key={x.day}><button className={x.state} aria-current={x.day === day ? 'date' : undefined} onClick={() => setDay(x.day)}><span>{DAYS[weekday(x.day)]} {+x.day.slice(8)}{['done', 'missed'].includes(x.state) && <Icon of={x.state} size={16} />}</span><b>{x.name}</b><span className="only-heard">{SAYS[x.state]}</span></button></li>)}</ol></section>
+      <div className="grid two"><Day p={p} d={d} act={act} /><div className="stacked"><Muscles h={h} d={d} p={p} /><Records h={h} /></div></div>
       <div className="grid two">
-        <Panel title="This week">{days.slice(0, 7).map((x) => <Day key={x.day} p={x} d={d} act={act} />)}</Panel>
-        <Panel title="Next week">{days.slice(7).map((x) => <Day key={x.day} p={x} d={d} act={act} />)}</Panel>
         <Panel title="Running">
           <Stats of={[['This week', `${km(runs.filter((w) => week.includes(w))).toFixed(1)} km`], ['Last 4 weeks', `${km(runs.filter((w) => w.started.slice(0, 10) > shift(d, -28))).toFixed(1)} km`], ['Longest', far > 0 && `${far.toFixed(1)} km`]]} />
           <Chart name="Kilometres per week" bars points={kmPerWeek(h.workouts, d)} unit=" km" />
@@ -112,10 +117,7 @@ export function Training({ h, d, act, say, arg }) {
         <Panel title="Weight, 7-day average"><Chart name="Weight" points={smooth(series(h.measures, 'weight_kg'))} unit=" kg" /></Panel>
       </div>
       <h2 className="part">Activities</h2>
-      <div className="grid two">
-        {h.workouts.length === 0 && <Row>Your workouts and runs appear here.</Row>}
-        {h.workouts.slice(0, n).map((w) => <Card key={w.id} w={w} />)}
-      </div>
+      <div className="grid two">{h.workouts.slice(0, n).map((w) => <Card key={w.id} w={w} />)}</div>
       {h.workouts.length > n && <button className="after" onClick={() => setN(n + 12)}>Show more</button>}
     </>
   );
