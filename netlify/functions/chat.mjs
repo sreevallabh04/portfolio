@@ -18,6 +18,8 @@ Existing title: ${title || '(none)'}
 Post:
 ${content.slice(0, 6000)}`;
 
+// Groq retires models now and then (llama-3.3-70b went that way), so there is a second one to ask.
+const MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
 const reply = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 export default async (req) => {
@@ -35,12 +37,14 @@ export default async (req) => {
     if (said.at(-1)?.role !== 'user') return reply(400, { error: 'Nothing to answer.' });
     messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...said];
   }
-  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model: 'llama-3.3-70b-versatile', messages, temperature: 0.7, max_tokens: 400, top_p: 0.9 }),
-  }).catch(() => null);
-  if (!r?.ok) return reply(502, { error: 'The AI service did not answer.' });
-  const data = await r.json();
-  return reply(200, { text: data.choices?.[0]?.message?.content ?? '' });
+  for (const model of MODELS) {
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model, messages, temperature: 0.7, max_completion_tokens: 1000, top_p: 0.9, reasoning_effort: 'low', include_reasoning: false }),
+    }).catch(() => null);
+    const text = r?.ok ? (await r.json().catch(() => null))?.choices?.[0]?.message?.content?.trim() : '';
+    if (text) return reply(200, { text });
+  }
+  return reply(502, { error: 'The AI service did not answer.' });
 };

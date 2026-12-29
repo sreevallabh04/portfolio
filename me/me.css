@@ -28,7 +28,7 @@ button:active, .button:active, .solid:active { background: var(--press); transfo
 .white { background: #f1f6f4; color: #0b1216; font-weight: 650; }
 .solid:active, .mint:active { background: #37cdb6; }
 .white:active { background: #cfdad6; }
-button:disabled { opacity: 0.45; cursor: default; }
+button:disabled, button[aria-busy="true"] { opacity: 0.45; cursor: default; }
 .quiet { background: transparent; color: var(--soft); padding: 0 8px; font-weight: 500; }
 .bad { color: var(--bad); }
 .link { min-height: 44px; padding: 0 4px; background: none; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
@@ -62,6 +62,7 @@ nav a[aria-current], nav .on { color: var(--mint); font-weight: 600; }
 .back { display: inline-flex; align-items: center; gap: 4px; min-height: 48px; margin: -8px 0 4px -6px; text-decoration: none; font-weight: 550; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px; align-items: start; }
 .grid + .grid { margin-top: 16px; }
+@media (min-width: 900px) { .tall { grid-row: span 2; } }
 .two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); }
 .wide { grid-column: 1 / -1; }
 .stacked { display: grid; gap: 16px; min-width: 0; }
@@ -77,7 +78,8 @@ nav a[aria-current], nav .on { color: var(--mint); font-weight: 600; }
 .say button:disabled { opacity: 1; background: var(--fill); color: var(--soft); }
 .heard, .say > p { margin-top: 10px; padding: 8px 16px; border-radius: 18px; background: var(--glass); }
 .heard p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; }
-.heard .link { color: var(--soft); }
+.heard .link { padding: 0; color: var(--soft); }
+.heard .step { flex-wrap: wrap; gap: 0 18px; }
 .deck { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .deck > .panel { grid-column: 1 / -1; }
 .deck > .half { grid-column: auto; }
@@ -171,7 +173,7 @@ i.tick { display: grid; place-items: center; width: 22px; height: 22px; border: 
 .card { text-decoration: none; transition: background-color 140ms; }
 .who { display: flex; align-items: center; gap: 12px; }
 .who div { min-width: 0; }
-.who i, .menu i { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--fill); }
+.who i, .menu i { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--fill); }
 .route { display: grid; gap: 8px; font-size: 14px; color: var(--soft); }
 .route svg { width: 100%; height: auto; background: rgba(4, 8, 12, 0.6); border-radius: 14px; }
 .route polyline { fill: none; stroke: var(--mint); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
@@ -264,7 +266,8 @@ main.gate { width: min(100% - 32px, 440px); margin: max(12svh, 24px) auto 24px; 
 }
 @media (min-width: 900px) {
   nav { inset: 14px auto 14px 14px; width: 84px; flex-direction: column; gap: 2px; padding: 10px 6px; border-radius: 22px; background: var(--glass); box-shadow: var(--glow); overflow-y: auto; scrollbar-width: none; }
-  nav a, nav .later { flex: none; display: grid; min-height: 58px; border-radius: 14px; }
+  /* Eleven sections: they get closer together before the last one has to scroll. */
+  nav a, nav .later { flex: none; display: grid; min-height: clamp(44px, calc((100svh - 68px) / 11), 58px); border-radius: 14px; }
   nav a:nth-last-child(2) { margin-top: auto; }
   nav .more { display: none; }
   nav a[aria-current] { background: rgba(52, 211, 153, 0.18); }
@@ -315,14 +318,14 @@ main.gate { width: min(100% - 32px, 440px); margin: max(12svh, 24px) auto 24px; 
   .days .plus { justify-self: center; }
   .put, .put input { grid-template-columns: 1fr; }
 }
-@media (max-width: 400px) { .half { padding: 14px 12px; } .half .step small { display: none; } .half .step { justify-content: space-between; } }
+@media (max-width: 400px) { .half { padding: 14px 12px; } .half .step small { display: none; } .half .step { justify-content: space-between; } .water { gap: 10px; } .glass { width: 46px; } }
 @media (hover: hover) {
   button:hover:not(:disabled), .button:hover, .card:hover { background: var(--press); }
   .menu a:hover, .card:hover { background: rgba(32, 44, 52, 0.9); }
   .solid:hover:not(:disabled), .mint:hover:not(:disabled) { background: #8af3e2; }
   .white:hover:not(:disabled) { background: #fff; }
-  .entry:hover, .link:hover { background: none; }
-  .days .entry:hover { background: var(--press); }
+  .entry:hover:not(:disabled), .link:hover:not(:disabled) { background: none; }
+  .days .entry:hover:not(:disabled) { background: var(--press); }
   .entry:hover i.tick { border-color: var(--mint); }
 }
 /* Blur costs a phone or tablet too much, so only a computer gets it, and thinner glass with it. */

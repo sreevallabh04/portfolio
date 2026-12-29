@@ -13,6 +13,16 @@ test('days, clear times and small words', () => {
   assert.deepEqual(at('remind me to buy 2 packs of oats'), [['Buy 2 packs of oats', d, null, true]]);
   assert.deepEqual(at(' , ;'), []);
 });
+test('a comma inside an amount', () => {
+  assert.deepEqual(at('pay rent 9,000 tomorrow'), [['Pay rent 9,000', '2026-12-30', null, true]]); assert.deepEqual(at('rent 9,000 on 5 Jan'), [['Rent 9,000', '2027-01-05', null, true]]);
+  assert.deepEqual(at('transfer 1,20,000 to dad on friday, call mom'), [['Transfer 1,20,000 to dad', '2027-01-01', null, true], ['Call mom', d, null, true]]);
+  assert.deepEqual(at('gym at 8,10 push ups').map((x) => x[0]), ['Gym', '10 push ups']);
+});
+test('a written date', () => {
+  assert.deepEqual(at('dentist 5th jan 11 am'), [['Dentist', '2027-01-05', '11:00', true]]); assert.deepEqual(at('call bank on 5 jan'), [['Call bank', '2027-01-05', null, true]]); assert.deepEqual(at('party 31 dec'), [['Party', '2026-12-31', null, true]]);
+  assert.deepEqual(at('submit form by 5 jan'), [['Submit form', '2027-01-05', null, true]]); assert.deepEqual(at('read 1/2 of the book'), [['Read 1/2 of the book', d, null, true]]); assert.deepEqual(at('party 28 dec'), [['Party', '2027-12-28', null, true]]);
+  assert.deepEqual(at('rent on 1st'), [['Rent', '2027-01-01', null, true]]);
+});
 test('a wrong guess flips', () => assert.equal(flip(tasks('gym at 8', d, '18:42')[0]).time, '08:00'));
 test('what goes to the coach', () => {
   for (const s of ['how is my week?', 'I can’t train tomorrow', 'ate 3 eggs', '2 rotis and dal', 'I ran 3 km', 'swap legs and pull']) assert.ok(forCoach(s), s);

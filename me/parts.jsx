@@ -7,6 +7,9 @@ const DRAWN = {
   training: 'M6.5 6v12M3.5 9v6M17.5 6v12M20.5 9v6M6.5 12h11',
   coach: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
   food: 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7h-3V8c0-3 1.5-5 3-5v11',
+  money: 'M4 7h15a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12v3M20 11.5h-4a2 2 0 0 0 0 4h4',
+  learn: 'M12 6.5C10 5 7 4.5 3.5 4.5v13C7 17.5 10 18 12 19.5c2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13',
+  pages: 'M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9.5 13h6M9.5 17h4',
   goals: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   life: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 3.5a4 4 0 0 1 0 7M18 14.5a6 6 0 0 1 4 5.5v1',
   setup: 'M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
@@ -41,23 +44,47 @@ export const Meter = ({ label, now, goal, unit = '' }) => {
   );
 };
 
-/** One form for every kind of entry. A field is [name, label, type or list of choices, extra attributes]. */
-export const Form = ({ fields, go, label = 'Save' }) => {
-  const [busy, setBusy] = useState(false);
-  const submit = async (e) => {
+/** Lets one save run at a time, so a second tap on a slow connection can't add the same thing twice. `free` lets the next one start before `work` is over. */
+export const useOnce = () => {
+  const [busy, setBusy] = useState(false), on = useRef(null);
+  return [busy, async (work) => {
+    if (on.current) return false;
+    const mine = {}, free = () => { if (on.current === mine) { on.current = null; setBusy(false); } }; on.current = mine; setBusy(true);
+    try { return await work(free); } finally { free(); }
+  }];
+};
+/** What is left in a box once `sent` is saved: nothing, or what was typed in the meantime without the part that is saved. */
+export const rest = (now, sent) => (now === sent ? '' : now.startsWith(sent) && /^\s*[,;\s]/.test(now.slice(sent.length)) ? now.slice(sent.length).replace(/^[\s,;]+/, '') : now);
+/** Makes the boxes of a new form follow what is saved elsewhere, until someone types in them. */
+export const settle = (form) => form?.reset();
+/** What was changed in a form, by name. Only that is saved, so a correction sent from WhatsApp in the meantime stays. */
+export const changed = (form) => Object.fromEntries([...form.elements].filter((x) => x.name && (x.options ? !x.selectedOptions[0]?.defaultSelected : x.value !== x.defaultValue)).map((x) => [x.name, x.type === 'password' ? x.value : x.value.trim()]));
+
+/**
+ * One form for every kind of entry. A field is [name, label, type or list of choices, extra attributes].
+ * `go` gets what is filled in. With `keep` the form is about something that is there already: `go` gets only what was
+ * changed, null for what was emptied, and the boxes stay filled.
+ */
+export const Form = ({ fields, go, label = 'Save', keep }) => {
+  const [busy, once] = useOnce();
+  const submit = (e) => {
     e.preventDefault();
-    const form = e.currentTarget, v = {};
-    for (const [name, , type] of fields) { const raw = String(new FormData(form).get(name) ?? ''), t = type === 'password' ? raw : raw.trim(); if (t !== '') v[name] = type === 'number' ? Number(t) : t; }
-    setBusy(true);
-    if (await go(v)) form.reset();
-    setBusy(false);
+    const form = e.currentTarget, box = (name) => form.elements[name], now = keep && changed(form), v = {}, all = () => fields.map(([name]) => [name, box(name).value]), sent = Object.fromEntries(all());
+    for (const [name, , type] of fields) { const raw = box(name).value, t = type === 'password' ? raw : raw.trim(); if (now ? name in now : t !== '') v[name] = t === '' ? null : type === 'number' ? Number(t) : t; }
+    once(async () => {
+      if (!(await go(v))) return;
+      // What was typed while this was being saved isn't saved yet, so it stays in its box and counts as changed.
+      const later = all().filter(([name, x]) => x !== sent[name]);
+      if (keep) Object.keys(now).forEach((name) => { box(name).defaultValue = sent[name]; });
+      form.reset(); later.forEach(([name, x]) => { if (box(name).value !== x) box(name).value = x; });
+    });
   };
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} ref={settle}>
       {fields.map(([name, text, type = 'text', more = {}]) => (
         <label key={name}><span>{text}</span>
           {Array.isArray(type) ? <select name={name} {...more}>{type.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
-            : <input name={name} type={type} {...(type === 'number' ? { step: 'any', inputMode: 'decimal', min: 0 } : {})} autoComplete="off" {...more} />}
+            : <input name={name} type={type} {...(type === 'number' ? { step: 'any', inputMode: 'decimal', min: 0 } : {})} autoComplete="off" {...more} defaultValue={more.defaultValue ?? ''} />}
         </label>
       ))}
       <button className="solid" disabled={busy}>{busy ? 'Saving' : label}</button>
@@ -76,9 +103,11 @@ const ticks = (lo, hi) => {
 };
 /** One series, as a line over dates or as bars. A goal is drawn as a dashed line. */
 export const Chart = ({ points, unit = '', bars, goal, name }) => {
-  const [ref, w] = useWidth(), [on, setOn] = useState(null), h = 206, l = 44, r = 14, t = 22, b = 26;
-  if (!points.length) return <p className="none" ref={ref}>Nothing logged yet.</p>;
+  const [ref, w] = useWidth(), [on, setOn] = useState(null), h = 206, r = 14, t = 22, b = 26;
+  // The same box with and without numbers, so its width is known when the first one arrives.
+  if (!points.length) return <div className="chart" ref={ref}><p className="none">Nothing logged yet.</p></div>;
   const ys = points.map((p) => p.y).concat(goal ?? []), marks = ticks(bars ? 0 : Math.min(...ys), Math.max(...ys, bars ? 1 : -Infinity)), lo = marks[0], hi = marks.at(-1);
+  const l = Math.max(44, 14 + 7.5 * Math.max(...marks.map((v) => v.toLocaleString('en-IN').length))); // room for the longest number on the left
   const first = Date.parse(points[0].x), span = Date.parse(points.at(-1).x) - first || 1, slot = (w - l - r) / points.length;
   const X = (p, i) => (bars ? l + slot * (i + 0.5) : points.length === 1 ? l + (w - l - r) / 2 : l + ((Date.parse(p.x) - first) / span) * (w - l - r)), Y = (v) => t + (1 - (v - lo) / (hi - lo || 1)) * (h - t - b);
   const near = (e) => { const x = e.clientX - ref.current.getBoundingClientRect().left; let k = 0; points.forEach((p, i) => { if (Math.abs(X(p, i) - x) < Math.abs(X(points[k], k) - x)) k = i; }); setOn(k); };

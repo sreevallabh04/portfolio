@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { add, pretty, shift } from './hub';
-import { Icon } from './parts';
+import { Icon, useOnce } from './parts';
 import { agenda, monday, weekday } from './stats';
 import { Entry } from './today';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function Add({ day, act, close }) {
-  const go = async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget), title = f.get('title').trim(); if (title && await act(() => add('items', { area: 'task', title, due: day, starts: f.get('starts') || null }))) close(); };
-  return <form className="put" onSubmit={go} onKeyDown={(e) => e.key === 'Escape' && close()}><input name="title" aria-label="Task" placeholder="Task" required maxLength={300} autoFocus autoComplete="off" /><input name="starts" type="time" aria-label="Time" /><button className="mint">Add</button><button type="button" className="quiet" onClick={close}>Cancel</button></form>;
+  const [busy, once] = useOnce();
+  const go = (e) => { e.preventDefault(); const f = new FormData(e.currentTarget), title = f.get('title').trim(); if (title) once(() => act(async () => { await add('items', { area: 'task', title, due: day, starts: f.get('starts') || null }); close(); })); };
+  return <form className="put" onSubmit={go} onKeyDown={(e) => e.key === 'Escape' && close()}><input name="title" aria-label="Task" placeholder="Task" required maxLength={300} autoFocus autoComplete="off" /><input name="starts" type="time" aria-label="Time" /><button className="mint" disabled={busy}>{busy ? 'Adding' : 'Add'}</button><button type="button" className="quiet" onClick={close}>Cancel</button></form>;
 }
 
 /** Seven columns on a wide screen, seven rows on a phone. */

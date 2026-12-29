@@ -1,0 +1,73 @@
+/* Money and Learn. Colours, cards, lists and forms come from me.css. */
+.say.quick { max-width: 720px; margin-bottom: 16px; }
+.quick + .panel { max-width: 720px; margin-bottom: 16px; }
+.quick .heard p { gap: 6px 8px; padding: 6px 0; }
+.quick .heard p + p { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; }
+.quick .heard b { margin-right: 4px; font-size: 18px; font-variant-numeric: tabular-nums; }
+/* What it is on one line, then its category and day side by side. All on one line where there's room. */
+.quick .heard span { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
+.quick .heard select, .quick .heard input { flex: 1 1 0; width: 0; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 12px; background: rgba(4, 8, 12, 0.55); }
+.which strong { min-width: 88px; text-align: center; font-weight: 500; }
+/* A button in a card's title row keeps its size for fingers without pushing the title down. */
+.money .panel > header button, .learn .panel > header button { margin-block: -12px; }
+.money .panel > header .quiet:last-child, .purse > .quiet { margin-right: -8px; }
+
+/* Something that opens in place, under the row it belongs to */
+.panel form .step { grid-column: 1 / -1; flex-wrap: wrap; }
+.panel form.limit { grid-template-columns: minmax(0, 1fr); }
+.track i.over { background: var(--bad); }
+.track i.plain { background: #869795; }
+span.track { display: block; }
+.entry[aria-expanded] .icon { color: var(--soft); transition: transform 140ms; }
+.entry[aria-expanded='true'] .icon { transform: rotate(90deg); }
+
+.purse { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; }
+.purse + .purse { border-top: 1px solid var(--line); }
+.purse .entry { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 10px; margin-left: -10px; width: calc(100% + 10px); }
+.purse .entry .track, .purse .entry small { grid-column: 1 / -1; }
+.purse .entry b { min-width: 0; overflow-wrap: anywhere; }
+.purse .entry[aria-pressed='true'], .purse .entry[aria-pressed='true']:hover { background: rgba(52, 211, 153, 0.16); }
+.purse > form { grid-column: 1 / -1; padding: 4px 0 14px; }
+
+.months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-inline: -4px; }
+.months button { width: 100%; min-height: 164px; padding: 8px 0 4px; display: grid; justify-items: center; justify-content: stretch; align-content: end; gap: 0; background: none; font-weight: 400; }
+.months b { font-size: 13px; font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+.months i { width: min(24px, 52%); min-height: 1px; border-radius: 4px 4px 0 0; background: #2f7f74; }
+.months span { width: 100%; padding-top: 6px; border-top: 1px solid var(--edge); font-size: 13px; color: var(--soft); text-align: center; }
+.months [aria-pressed='true'] i { background: var(--mint); }
+.months [aria-pressed='true'] span { color: var(--mint); font-weight: 600; }
+
+/* Exact amounts, so a very large one scrolls inside its card instead of being shortened. */
+.sums { overflow-x: auto; }
+.sums th:not(:first-child), .sums td:not(:first-child) { text-align: right; padding-left: 10px; }
+@media (max-width: 400px) { .sums table { font-size: 14px; } }
+
+/* Entries take the whole width until there's room for a third column. */
+.ledger { grid-column: 1 / -1; }
+.on-day h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; color: var(--soft); }
+.on-day h3 small { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.paid .entry { grid-template-columns: minmax(0, 1fr) auto 16px; }
+.paid > form, .topic form { padding: 4px 0 14px; }
+/* Words need the whole width of a card, numbers and days don't. */
+.panel form .long, .topic form label:has([type='text']), .wait-list form label:has([type='text']) { grid-column: 1 / -1; }
+
+.topics { display: grid; }
+.topic { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px 0; border-top: 1px solid var(--line); }
+.topics > .topic:first-child { border-top: 0; padding-top: 0; }
+.topics > .topic:last-child { padding-bottom: 0; }
+.topic > header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.topic > header > div { min-width: 0; overflow-wrap: anywhere; }
+.topic h3 { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 450; }
+.topic .entry { grid-template-columns: minmax(0, 1fr) 16px; }
+.topic p { overflow-wrap: anywhere; }
+.topic .step { flex-wrap: wrap; }
+.topic .pills { margin-top: 6px; }
+.topic form { padding-bottom: 4px; }
+.wait-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
+.wait-list li + li { border-top: 1px solid var(--line); }
+.wait-list .entry { grid-template-columns: minmax(0, 1fr) 16px; min-height: 56px; }
+.wait-list li > .stack { grid-column: 1 / -1; padding: 4px 0 14px; }
+@media (min-width: 600px) { .quick .heard span { flex: 1 1 0; } .quick .heard select, .quick .heard input { flex: 0 0 156px; } }
+@media (max-width: 719px) { .learn form label:has([type='text']), .learn form > button { grid-column: 1 / -1; } }
+@media (min-width: 1176px) { .ledger { grid-column: auto; } }
+@media (hover: hover) { .entry[aria-expanded]:hover:not(:disabled) { background: none; } .entry[aria-expanded]:hover .icon { color: var(--mint); } }

@@ -50,10 +50,20 @@ export function planned(h, day, d) {
   const state = did || known?.state === 'done' ? 'done' : rest ? 'rest' : day < d ? 'missed' : 'planned';
   return { day, name, run, rest, state, did, why: ask ? 'You changed this day. Ballast rearranges the rest of the week the next time it’s online.' : known?.why ?? '', exercises: ask ? [] : known?.exercises ?? [], known: Boolean(known), asked: h.asked.find((c) => c.kind === 'day' && c.day === day) };
 }
+/** A step of a goal that was dropped or reached is no longer something to do. */
+export const stillOn = (h, i) => i.status !== 'open' || !i.goal || h.goals.some((g) => g.id === i.goal && g.status === 'open');
+/** How far a goal is, from 0 to 1, by its number or its steps. Null when a bar would be wrong: on the way down to a number, or past it. */
+export function reach(h, g) {
+  const now = Number(g.current ?? 0), to = Number(g.target), steps = h.items.filter((i) => i.goal === g.id && i.status !== 'dropped');
+  if (g.target != null) return to > 0 && now <= to ? now / to : null;
+  return steps.length ? steps.filter((i) => i.status === 'done').length / steps.length : 0;
+}
+/** "3 of 21.1 km", or both numbers by name when the goal is lower than where it stands. */
+export const standing = (g) => (Number(g.current ?? 0) > Number(g.target) ? `Now ${Number(g.current)}, goal ${Number(g.target)} ${g.unit}` : `${Number(g.current ?? 0)} of ${Number(g.target)} ${g.unit}`).trim();
 /** Everything on one day, in order: tasks, the workout and birthdays. Today also carries what is overdue. */
 export function agenda(h, day, d) {
   const t = planned(h, day, d), goal = (i) => h.goals.find((g) => g.id === i.goal)?.title;
-  const list = h.items.filter((i) => i.area === 'task' && i.due && i.status !== 'dropped' && (i.due === day || (day === d && i.due < d && i.status === 'open')))
+  const list = h.items.filter((i) => i.area === 'task' && i.due && i.status !== 'dropped' && stillOn(h, i) && (i.due === day || (day === d && i.due < d && i.status === 'open')))
     .map((i) => ({ key: i.id, id: i.id, title: i.title, time: i.starts?.slice(0, 5) ?? '', done: i.status === 'done', late: i.due < day, sub: i.due < day ? `Since ${pretty(i.due)}` : goal(i) }));
   if (!t.rest || t.did) list.push({ key: 'train', train: true, title: t.did?.title ?? t.name, time: t.did?.started.slice(11, 16) ?? (t.run ? '' : '06:30'), done: t.state === 'done', missed: t.state === 'missed', href: t.did ? `#training/${t.did.id}` : `#training/${day}` });
   h.people.forEach((p) => p.birthday && nextBirthday(p.birthday, day) === day && list.push({ key: p.id, title: `${p.name}’s birthday`, time: '', mark: true }));

@@ -1,5 +1,5 @@
 // "gym at 8, call Sam tomorrow at 9:30pm, plan the launch" becomes three tasks, right on this page.
-import { shift } from './hub-days.js';
+import { dateIn, shift, the } from './hub-days.js';
 
 const NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const two = (n) => String(n).padStart(2, '0');
@@ -12,12 +12,16 @@ function hour(h, half, today, now) {
   return { h: h <= 6 || (today && h <= Number(now.slice(0, 2))) ? h + 12 : h, sure: false };
 }
 export function tasks(line, d, now) {
-  return line.split(/[,;\n]+|\s+then\s+/i).map((part) => {
+  // The comma in "rent 9,000" is part of the number. The one in "gym at 8,10 push ups" isn't.
+  return line.split(/(?:(?<!\d),|,(?!(?:\d{2},)*\d{3}(?!\d))|[;\n])+|\s+then\s+/i).map((part) => {
     let t = ` ${part.trim()} `, day = d, time = null, sure = true; if (!t.trim()) return null;
     const cut = (re) => { const m = t.match(re); if (m) t = t.replace(m[0], ' '); return m; };
     if (cut(/\s(?:tomorrow|tmrw|tmr)\s/i)) day = shift(d, 1);
     else if (!cut(/\stoday\s/i)) {
-      const m = cut(/\s(?:on\s+|next\s+|this\s+)?(sun|mon|tue|tues|wed|wednes|thu|thur|thurs|fri|sat|satur)(?:day)?\s/i);
+      // "5th jan" and "on 5th" are the next such day. "3/4" is only a date after a word like "on".
+      const date = dateIn(t, d, /\s(?:on|by|before)\s+\d{1,2}\/\d{1,2}/i.test(t)), next = date?.days.filter((x) => x >= d).sort()[0], nth = !date && t.match(/\s(?:on|by|before)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)(?=\s)(?!\s+(?:floor|class|main|cross|street|avenue|block|phase|stage|sector)\b)/i);
+      if (next) { t = t.replace(date.said, ' ').replace(/\s(?:on|by|before)\s*$/i, ' '); day = next; } else if (nth) { t = t.replace(nth[0], ' '); day = the(Number(nth[1]), d, 1) ?? d; }
+      const m = !next && !nth && cut(/\s(?:on\s+|next\s+|this\s+)?(sun|mon|tue|tues|wed|wednes|thu|thur|thurs|fri|sat|satur)(?:day)?\s/i);
       if (m) { const want = NAMES.findIndex((n) => n.startsWith(m[1].toLowerCase().slice(0, 3))); day = shift(d, (want - new Date(d).getUTCDay() + 7) % 7 || 7); }
     }
     const m = cut(/\s(?:at|@|by)\s*(\d{1,2})(?:[:.](\d\d))?\s*([ap]\.?m\.?)?\s/i) ?? cut(/\s(\d{1,2})(?:[:.](\d\d))?\s*([ap]\.?m\.?)\s/i) ?? cut(/\s(\d{1,2}):(\d\d)()\s/);

@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { add, configured, db, edit, everything, load, newest, pretty, put, remove, rpc, server, shift, today } from './hub';
+import { add, configured, dayAt, db, edit, everything, history, leave, load, newest, plain, pretty, put, remove, rpc, server, shift, today } from './hub';
 import { Coach } from './coach';
 import { Chart, Form, Icon, Panel, Row, Top } from './parts';
 import { Goals } from './goals';
+import { Learn } from './learn';
+import { Money } from './money';
+import { Pages } from './pages';
 import { series, sum } from './stats';
 import { Today } from './today';
 import { Training } from './training';
 import { Week } from './week';
 import './me.css';
 
-const rupees = (n) => `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 const X = ({ go, what }) => <button className="quiet" aria-label={`Delete ${what}`} onClick={go}>Delete</button>;
 const None = ({ children }) => <p className="none">{children}</p>;
 
@@ -34,19 +36,10 @@ function Food({ h, act, d }) {
 }
 
 function Life({ h, act, d }) {
-  const [month, setMonth] = useState(d.slice(0, 7)), rows = h.money.filter((m) => m.day.startsWith(month)), of = (k) => sum(rows.filter((m) => m.kind === k), 'amount'), spend = rows.filter((m) => m.kind === 'spend');
-  const cats = Object.entries(spend.reduce((o, m) => ({ ...o, [m.category || 'other']: (o[m.category || 'other'] || 0) + Number(m.amount) }), {})).sort((a, b) => b[1] - a[1]);
   return (
     <>
-      <Top title="Life" sub="Money you type in, and the people who matter." />
+      <Top title="Life" sub="Birthdays, who to call, and what you promised." />
       <div className="grid">
-        <Panel title="Money" side={<input type="month" aria-label="Month" value={month} max={d.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} />}>
-          <div className="three">{[['spend', 'Spent'], ['save', 'Saved'], ['income', 'Earned']].map(([k, t]) => <div key={k}><strong>{rupees(of(k))}</strong><small>{t}</small></div>)}</div>
-          {cats.map(([c, n]) => <div className="cat" key={c}><span>{c}</span><div className="track"><i style={{ width: `${(n / cats[0][1]) * 100}%` }} /></div><span>{rupees(n)}</span></div>)}
-          <Form fields={[['kind', 'Type', [['spend', 'Spent'], ['save', 'Saved'], ['income', 'Earned']]], ['amount', 'Rupees', 'number', { required: true, min: 0.01 }], ['category', 'Category', 'text', { list: 'cats' }], ['day', 'Day', 'date', { defaultValue: d, required: true }]]} go={(v) => act(() => add('money', v), 'Saved')} />
-          <datalist id="cats">{['food', 'travel', 'gym', 'skin', 'supplements', 'bills', 'fun'].map((c) => <option key={c} value={c} />)}</datalist>
-          {rows.length > 0 && <details><summary>{rows.length} entries</summary>{rows.map((m) => <Row key={m.id} sub={[pretty(m.day), m.category, m.note].filter(Boolean).join('. ')} end={<X what="entry" go={() => act(() => remove('money', m.id), 'Deleted. Undo it in Setup.')} />}>{rupees(m.amount)} {m.kind === 'spend' ? 'spent' : m.kind === 'save' ? 'saved' : 'earned'}</Row>)}</details>}
-        </Panel>
         <Panel title="People">
           {h.people.length === 0 && <None>Birthdays and people to call.</None>}
           {h.people.map((p) => <Row key={p.id} sub={[p.relation, p.birthday && `Birthday ${pretty(p.birthday)}`, p.next_contact && `Contact by ${pretty(p.next_contact)}`, p.note].filter(Boolean).join('. ')} end={p.next_contact && p.next_contact <= d ? <button onClick={() => act(() => edit('people', p.id, { next_contact: shift(d, 30) }), 'Next one in 30 days')}>Done</button> : <X what={p.name} go={() => act(() => remove('people', p.id), 'Deleted. Undo it in Setup.')} />}>{p.name}</Row>)}
@@ -57,27 +50,44 @@ function Life({ h, act, d }) {
   );
 }
 
+const TEXTS = ['Had 3 eggs and 2 rotis', 'Spent 250 on lunch', 'Weight 72.5, slept 7 hours', "Can't train tomorrow", 'Studied AI agents for 45 minutes', 'Remind me to call mom at 7 pm', 'Make me a page for my Goa trip', 'How much protein is left?', 'Undo that'];
+
 function Setup({ h, act, say }) {
-  const [code, setCode] = useState(null);
+  const [code, setCode] = useState(null), [many, setMany] = useState(30), [gone, setGone] = useState(false), [far, setFar] = useState(null), linked = (name) => h.devices.find((x) => !x.revoked && x.name === name);
   const pair = (device, access) => act(async () => setCode({ device, code: await rpc('start_pairing', { device, access }) }));
   const save = async () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(await everything())], { type: 'application/json' })); a.download = `hq-${today()}.json`; a.click(); URL.revokeObjectURL(a.href); };
-  const label = (c) => { const r = c.after ?? c.before; return r.name ?? r.title ?? r.habit ?? (r.exercise || (c.tbl === 'plan_changes' ? `${r.day ?? ''} ${r.value}`.trim() : null)) ?? (r.kind ? `${r.kind.replace('_', ' ')} ${r.value ?? r.amount}` : r.key); };
+  // The page comes with the last 30 changes. Older ones, or only what was deleted, are fetched when asked for.
+  useEffect(() => {
+    if (many === 30 && !gone) return undefined;
+    let on = true; history(many, gone).then((list) => on && setFar({ of: `${many} ${gone}`, list }), (e) => on && say(plain(e.message)));
+    return () => { on = false; };
+  }, [many, gone, h, say]);
+  const latest = many === 30 && !gone ? h.changes : far?.of === `${many} ${gone}` ? far.list : far?.list ?? h.changes;
+  // A goal and its steps are deleted together, so they come back together, the goal first.
+  const undo = async (c) => {
+    const lot = c.op === 'delete' && ['goals', 'items'].includes(c.tbl) ? latest.filter((x) => x.op === 'delete' && x.at === c.at && x.actor === c.actor && ['goals', 'items'].includes(x.tbl)).sort((a, b) => (b.tbl === 'goals') - (a.tbl === 'goals')) : [c];
+    for (const x of lot) { const r = await rpc('undo_change', { change: x.id }); if (r !== 'undone' && x.id === c.id) throw new Error(r); }
+  };
+  const label = (c) => { const r = c.after ?? c.before; if (c.tbl === 'budgets') return `${r.category || 'month'} budget ₹${r.amount}`; if (c.tbl === 'studies') return `${r.minutes} minutes of ${r.topic}`; return r.name ?? r.title ?? r.habit ?? (r.exercise || (c.tbl === 'plan_changes' ? `${r.day ?? ''} ${r.value}`.trim() : null)) ?? (r.kind ? `${r.kind.replace('_', ' ')} ${r.value ?? r.amount}` : r.key); };
   return (
     <>
-      <Top title="Setup"><button onClick={() => db.auth.signOut()}>Sign out</button></Top>
+      <Top title="Setup"><button onClick={leave}>Sign out</button></Top>
       <div className="grid">
         <Panel title="Devices">
-          {h.devices.filter((x) => !x.revoked).map((x) => <Row key={x.id} sub={`${{ gym: 'Workouts only', life: 'Everything except money and people', all: 'Everything' }[x.scope]}. ${x.last_used ? `Last used ${pretty(x.last_used)}` : 'Not used yet'}`} end={<button className="quiet" onClick={() => act(() => rpc('revoke_device', { device: x.id }), 'Shut out')}>Shut out</button>}>{x.name}</Row>)}
+          {h.devices.filter((x) => !x.revoked).map((x) => <Row key={x.id} sub={`${{ gym: 'Workouts only', life: 'Everything except money, people and pages', all: 'Everything' }[x.scope]}. ${x.last_used ? `Last used ${pretty(dayAt(x.last_used))}` : 'Not used yet'}`} end={<button className="quiet" onClick={() => act(() => rpc('revoke_device', { device: x.id }), 'Shut out. If it was lost, sign out all other screens too.')}>Shut out</button>}>{x.name}</Row>)}
           {code ? <div className="code"><p>{code.device === 'Ballast' ? 'On the phone that has Ballast:' : 'Give Jarvis this code:'}</p><strong>{code.code.slice(0, 5)}-{code.code.slice(5)}</strong>
               {code.device === 'Ballast' && <a className="solid" href={`ballast://pair?u=${encodeURIComponent(server)}&c=${code.code}`}>Open Ballast and connect</a>}<small>Works once, for 10 minutes. Nobody else should see it.</small></div>
-            : <div className="stack"><button className="solid" onClick={() => pair('Ballast', 'gym')}>Connect Ballast</button><button className="solid" onClick={() => pair('Jarvis', 'all')}>Connect Jarvis with everything</button><small>Then a WhatsApp message to Jarvis can change anything here.</small><button onClick={() => pair('Jarvis', 'life')}>Connect Jarvis, without money and people</button></div>}
+            : <div className="stack"><button className={linked('Ballast') ? '' : 'solid'} onClick={() => pair('Ballast', 'gym')}>Connect Ballast{linked('Ballast') && ' again'}</button><button className={linked('Jarvis') ? '' : 'solid'} onClick={() => pair('Jarvis', linked('Jarvis')?.scope ?? 'all')}>Connect Jarvis {linked('Jarvis') ? 'again' : 'with everything'}</button>
+              {!linked('Jarvis') && <><small>Then a WhatsApp message to Jarvis can change anything here.</small><button onClick={() => pair('Jarvis', 'life')}>Connect Jarvis, without money, people and pages</button></>}</div>}
+          <div className="stack"><button onClick={() => act(others, 'Signed out everywhere else')}>Sign out all other screens</button><small>For a lost phone or tablet. A page that is open there can go on for up to an hour, and an AI app you connected may ask again.</small></div>
         </Panel>
+        <Panel title="What to text Jarvis" kind="tall"><ul className="asks">{TEXTS.map((x) => <li key={x} className="bubble mine">{x}</li>)}</ul></Panel>
         <Panel title="Connect Claude or Gemini"><p>Your HQ is an MCP server. In the AI app, add a custom connector with this address, then approve it here.</p><code>{server}/mcp</code><button onClick={async () => { await navigator.clipboard.writeText(`${server}/mcp`); say('Copied'); }}>Copy</button><small>An AI app you approve can read and change everything here, money and people included.</small></Panel>
-        <Panel title="Targets"><Form fields={[['kcal', 'Calories a day', 'number', { defaultValue: h.targets.kcal, min: 1500, max: 4500, required: true }], ['protein', 'Protein, g', 'number', { defaultValue: h.targets.protein, min: 50, max: 300, required: true }], ['sleep_h', 'Sleep, hours', 'number', { defaultValue: h.targets.sleep_h, min: 5, max: 10, required: true }], ['water_ml', 'Water, ml', 'number', { defaultValue: h.targets.water_ml ?? 3000, min: 1000, max: 6000, required: true }]]}
-          go={(v) => act(() => put('targets', Object.entries(v).map(([key, value]) => ({ key, value })), 'key'), 'Saved')} /></Panel>
+        <Panel title="Targets"><Form keep fields={[['kcal', 'Calories a day', 'number', { defaultValue: h.targets.kcal, min: 1500, max: 4500, required: true }], ['protein', 'Protein, g', 'number', { defaultValue: h.targets.protein, min: 50, max: 300, required: true }], ['sleep_h', 'Sleep, hours', 'number', { defaultValue: h.targets.sleep_h, min: 5, max: 10, required: true }], ['water_ml', 'Water, ml', 'number', { defaultValue: h.targets.water_ml ?? 3000, min: 1000, max: 6000, required: true }]]}
+          go={(v) => act(async () => { if (Object.keys(v).length) await put('targets', Object.entries(v).map(([key, value]) => ({ key, value })), 'key'); }, 'Saved')} /></Panel>
         <Panel title="Password"><Form fields={NEW} go={(v) => act(() => change(v), 'Password changed')} label="Change" /></Panel>
-        <Panel title="Backup"><p>The free database keeps no backups, so save a copy every week.</p><button className="solid" onClick={() => save().catch((e) => say(e.message))}>Download everything</button></Panel>
-        <Panel title="Latest changes" wide>{h.changes.map((c) => <Row key={c.id} sub={`${c.actor}, ${new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`} end={<button className="quiet" onClick={() => act(async () => { const r = await rpc('undo_change', { change: c.id }); if (r !== 'undone') throw new Error(r); }, 'Undone')}>Undo</button>}>{{ insert: 'Added', update: 'Changed', delete: 'Deleted' }[c.op]} in {c.tbl.replace('_', ' ')}: {label(c)}</Row>)}</Panel>
+        <Panel title="Backup"><p>Your PC saves a copy every Sunday evening if it’s on. The free database keeps none of its own.</p><button className="solid" onClick={() => save().catch((e) => say(e.message))}>Download everything</button></Panel>
+        <Panel title="Latest changes" wide side={<button className="quiet" aria-pressed={gone} onClick={() => { setGone(!gone); setMany(30); }}>{gone ? 'Show all changes' : 'Only what was deleted'}</button>}>{latest.length === 0 && <None>Nothing yet.</None>}{latest.map((c) => <Row key={c.id} sub={`${c.actor}, ${new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`} end={<button className="quiet" onClick={() => act(() => undo(c), 'Undone')}>Undo</button>}>{{ insert: 'Added', update: 'Changed', delete: 'Deleted' }[c.op]} in {c.tbl.replace('_', ' ')}: {label(c)}</Row>)}{latest.length >= many && <button onClick={() => setMany(many + 30)}>Show older</button>}</Panel>
       </div>
     </>
   );
@@ -92,7 +102,7 @@ function SignIn({ note, say }) {
   const go = async (e) => {
     e.preventDefault(); setBusy(true); say('');
     const { error } = await db.auth.signInWithPassword({ email: LOGIN, password: new FormData(e.currentTarget).get('password') });
-    if (error) say(error.code === 'invalid_credentials' || /invalid login/i.test(error.message) ? 'Wrong password.' : error.message);
+    if (error) say(error.code === 'invalid_credentials' || /invalid login/i.test(error.message) ? 'Wrong password.' : plain(error.message));
     setBusy(false);
   };
   return (
@@ -107,6 +117,7 @@ function SignIn({ note, say }) {
   );
 }
 const NEW = [['password', 'New password, 12 characters or more', 'password', { required: true, minLength: 12, maxLength: 72, autoComplete: 'new-password' }]];
+const others = async () => { const { error } = await db.auth.signOut({ scope: 'others' }); if (error) throw new Error(plain(error.message)); };
 const change = async ({ password }) => { const { error } = await db.auth.updateUser({ password }); if (error) throw new Error(error.message); };
 
 /** Shown when Claude or another AI app asks to be let in. */
@@ -121,12 +132,12 @@ function Consent({ id }) {
 }
 
 const More = () => (
-  <><Top title="More" /><div className="menu">{[['food', 'Food', 'Averages, planned meals and sleep'], ['goals', 'Goals', 'Goals, career wins, learning, tasks and notes'], ['life', 'Life', 'Money and people'], ['setup', 'Setup', 'Devices, AI apps, targets, backup and undo']].map(([k, t, sub]) => <a key={k} href={`#${k}`}><i><Icon of={k} /></i><span><strong>{t}</strong><small>{sub}</small></span><Icon of="next" size={20} /></a>)}</div></>
+  <><Top title="More" /><div className="menu">{[['food', 'Food', 'Averages, planned meals and sleep'], ['money', 'Money', 'What you spend, and your budgets'], ['learn', 'Learn', 'What you’re learning, and time studied'], ['goals', 'Goals', 'Goals, career wins, tasks and notes'], ['life', 'Life', 'The people who matter'], ['pages', 'Pages', 'Pages you or Jarvis made'], ['setup', 'Setup', 'Devices, AI apps, targets, backup and undo']].map(([k, t, sub]) => <a key={k} href={`#${k}`}><i><Icon of={k} /></i><span><strong>{t}</strong><small>{sub}</small></span><Icon of="next" size={20} /></a>)}</div></>
 );
 
-// On a phone the last four sit behind More. A wide screen shows them all and has no More.
-const TABS = { today: ['Today', Today], week: ['Week', Week], training: ['Training', Training], coach: ['Coach', Coach], food: ['Food', Food], goals: ['Goals', Goals], life: ['Life', Life], setup: ['Setup', Setup], more: ['More', More] };
-const LATER = ['food', 'goals', 'life', 'setup'];
+// On a phone the last seven sit behind More. A wide screen shows them all and has no More.
+const TABS = { today: ['Today', Today], week: ['Week', Week], training: ['Training', Training], coach: ['Coach', Coach], food: ['Food', Food], money: ['Money', Money], learn: ['Learn', Learn], goals: ['Goals', Goals], life: ['Life', Life], pages: ['Pages', Pages], setup: ['Setup', Setup], more: ['More', More] };
+const LATER = ['food', 'money', 'learn', 'goals', 'life', 'pages', 'setup'];
 const here = () => { const [tab, arg] = window.location.hash.slice(1).split('/'); return { tab: TABS[tab] ? tab : 'today', arg }; };
 
 function App() {
@@ -135,27 +146,42 @@ function App() {
   useEffect(() => { db.auth.getSession().then(({ data }) => setSession(data.session)); const { data } = db.auth.onAuthStateChange((what, s) => setSession(s)); return () => data.subscription.unsubscribe(); }, []);
   useEffect(() => { const f = () => { setAt(here()); window.scrollTo(0, 0); }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   useEffect(() => { if (!note) return undefined; const t = setTimeout(() => setNote(''), 5000); return () => clearTimeout(t); }, [note]);
-  const refresh = useCallback(async () => { setD(today()); setH(await load()); }, []);
-  useEffect(() => { setOwner(null); setH(null); if (uid) rpc('is_owner').then(async (yes) => { setOwner(yes); if (yes && !consent) await refresh(); }).catch((e) => setNote(e.message)); }, [uid, consent, refresh]);
+  // Answers can arrive out of order: one that was asked for before a newer one, or before a save, would bring the old state back.
+  const asked = useRef(0), shown = useRef(0);
+  const refresh = useCallback(async () => { const n = ++asked.current; setD(today()); const fresh = await load(); if (n > shown.current) { shown.current = n; setH(fresh); } }, []);
+  // Opening takes two answers from the server. If either fails, it is tried again until the page is there.
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    setOwner(null); setH(null); if (!uid) return undefined;
+    const before = shown.current; let t;
+    rpc('is_owner').then((yes) => { setOwner(yes); return yes && !consent ? refresh() : undefined; })
+      .catch((e) => { setNote(e.message); t = setTimeout(() => { if (shown.current === before) setTries((n) => n + 1); }, 5000); });
+    return () => clearTimeout(t);
+  }, [uid, consent, refresh, tries]);
   useEffect(() => { const f = () => { if (document.visibilityState === 'visible' && owner && !consent) refresh().catch(() => {}); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [owner, consent, refresh]);
-  // Something sent from WhatsApp, Ballast or another screen shows up here without a reload.
-  const seen = useRef(0); seen.current = h ? h.changes[0]?.id ?? 0 : seen.current;
-  useEffect(() => { if (!owner || consent) return undefined; const t = setInterval(async () => { if (document.visibilityState !== 'visible') return; try { if (await newest() !== seen.current) await refresh(); } catch { /* offline: the next try is in ten seconds */ } }, 10000); return () => clearInterval(t); }, [owner, consent, refresh]);
-  const act = async (work, said) => { try { await work(); await refresh(); if (said) setNote(said); return true; } catch (e) { setNote(`Not saved: ${e.message}`); return false; } };
+  // Something sent from WhatsApp, Ballast or another screen shows up here without a reload, and so does a new day.
+  const seen = useRef(0); useEffect(() => { if (h) seen.current = h.changes[0]?.id ?? 0; }, [h]);
+  useEffect(() => { if (!owner || consent) return undefined; const t = setInterval(async () => { if (document.visibilityState !== 'visible') return; setD(today()); try { if (await newest() !== seen.current) await refresh(); } catch { /* offline: the next try is in ten seconds */ } }, 10000); return () => clearInterval(t); }, [owner, consent, refresh]);
+  const act = async (work, said) => {
+    try { await work(); } catch (e) { setNote(`Not saved: ${e.message}`); return false; }
+    shown.current = asked.current;
+    try { await refresh(); if (said) setNote(said); } catch { setNote('Saved. This page will catch up once the connection is back.'); }
+    return true;
+  };
   const clear = useCallback(() => setLine(''), []);
   const toast = note && <div className="toast" role="status">{note}</div>;
 
   if (session === undefined) return <Gate><p>Opening</p></Gate>;
   if (!session) return <SignIn note={note} say={setNote} />;
-  if (owner === false) return <Gate><p>This account can’t open this page.</p><button onClick={() => db.auth.signOut()}>Sign out</button></Gate>;
+  if (owner === false) return <Gate><p>This account can’t open this page.</p><button onClick={leave}>Sign out</button></Gate>;
   if (owner && consent) return <Consent id={consent} />;
-  if (!h) return <Gate><p>{note || 'Opening'}</p>{note && <button onClick={() => window.location.reload()}>Try again</button>}</Gate>;
+  if (!h) return <Gate><p>{note || (tries ? 'Trying again' : 'Opening')}</p>{(note || tries > 0) && <button onClick={() => window.location.reload()}>Try again</button>}</Gate>;
   const { tab, arg } = at, View = TABS[tab][1], tell = (t) => { setLine(t); window.location.hash = 'coach'; };
   return (
     <>
       <div className="sky" aria-hidden="true" /><nav aria-label="Sections">{Object.entries(TABS).map(([k, [t]]) => (
         <a key={k} href={`#${k}`} className={LATER.includes(k) ? 'later' : k === 'more' ? `more${LATER.includes(tab) ? ' on' : ''}` : undefined} aria-current={k === tab ? 'page' : undefined}><Icon of={k} /><span>{t}</span></a>))}</nav>
-      <main key={tab + (tab === 'training' ? arg ?? '' : '')} className={tab}><View h={h} act={act} say={setNote} d={d} arg={arg} refresh={refresh} tell={tell} asked={line} clear={clear} /></main>
+      <main key={tab + (['training', 'pages'].includes(tab) ? arg ?? '' : '')} className={tab}><View h={h} act={act} say={setNote} d={d} arg={arg} refresh={refresh} tell={tell} asked={line} clear={clear} /></main>
       {toast}
     </>
   );

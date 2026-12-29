@@ -1,0 +1,93 @@
+/* The owner's own pages: what was written, drawn as cards like the rest. me.css comes after this file, so what it also sets needs two names here. */
+.grid.sheets { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); margin-bottom: 16px; }
+.sheets .card { height: 100%; }
+.sheets .who small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.sheets .who { align-items: flex-start; }
+.sheets .who i { flex: none; }
+.sheets .who strong { overflow-wrap: anywhere; }
+.asks { display: grid; gap: 8px; justify-items: start; }
+.lone { max-width: 640px; justify-items: start; }
+.lone > header { justify-self: stretch; }
+
+.paper .who { gap: 14px; }
+.paper .who i { flex: none; width: 52px; height: 52px; border-radius: 16px; }
+.paper h1 { overflow-wrap: anywhere; }
+.paper .inline { flex-wrap: wrap; }
+
+.md { overflow-wrap: anywhere; }
+.md > :only-child:not(.wide) { max-width: 760px; }
+.md > .over { grid-column: 1 / -1; padding-top: 12px; font-size: 22px; font-weight: 400; }
+.md > .over:first-child { padding-top: 0; }
+@media (min-width: 700px) { .grid.md { grid-auto-rows: 1px; row-gap: 0; } .md > * { grid-row-end: span var(--high, 1); } }
+.md h2 { min-width: 0; }
+.md h3 { margin: 6px 0 -6px; font-size: 15px; font-weight: 600; }
+.md h3:first-child { margin-top: 0; }
+.md p, .md li, .md blockquote { max-width: 72ch; }
+.md em { font-style: italic; }
+.md strong { font-weight: 650; }
+.md s { color: var(--soft); }
+.md a:not(.button) { color: var(--mint); text-underline-offset: 3px; }
+.md code { padding: 1px 6px; border-radius: 6px; font-size: 0.92em; }
+.md pre { margin: 0; padding: 12px 14px; overflow-x: auto; border-radius: 12px; background: rgba(4, 8, 12, 0.6); font: 14px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: normal; }
+.md blockquote { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--fill); }
+.md hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--line); }
+
+.marks { display: grid; gap: 6px; padding-left: 22px; list-style: disc; }
+ol.marks { list-style: decimal; padding-left: 26px; font-variant-numeric: tabular-nums; }
+.marks li::marker { color: var(--soft); }
+.marks .marks { margin-top: 6px; }
+.marks .solo > a { display: inline-block; padding: 11px 0; }
+.marks:has(> .box) { gap: 0; }
+.marks > .box { list-style: none; margin-left: -22px; }
+ol.marks > .box { margin-left: -26px; }
+.box > .marks { margin: 0 0 4px; padding-left: 54px; }
+.box > small { padding: 0 0 6px 32px; }
+.marks .entry { position: relative; grid-template-columns: 22px 1fr; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.marks .entry span { margin: 0; font-size: inherit; color: inherit; }
+.marks .entry.done span { color: var(--soft); text-decoration: line-through; }
+.marks .entry:has(:focus-visible) { outline: 2px solid var(--mint); outline-offset: 2px; }
+
+.wider { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; overflow-wrap: break-word; }
+.wider th, .wider td { min-width: 56px; padding-right: 18px; vertical-align: top; }
+.wider th:last-child, .wider td:last-child { padding-right: 0; }
+.wider thead td { border: 0; }
+/* With many columns it scrolls anyway, so they get the width they need. */
+.far table { width: max-content; min-width: 100%; }
+.far th, .far td { max-width: 240px; }
+/* The edge fades while there is more to the right. */
+@property --more { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes more { from { --more: 56px; } to { --more: 0px; } }
+.wider, .md pre { mask-image: linear-gradient(90deg, #000 calc(100% - var(--more)), transparent); animation: more linear; animation-timeline: scroll(self inline); }
+
+.md figcaption { margin-bottom: 10px; font-size: 14px; color: var(--soft); }
+.md .link { justify-self: start; padding: 0; color: var(--soft); }
+.live { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.live > .row:first-child { border: 0; padding-top: 0; }
+.split { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 14px; }
+.split small { text-align: right; font-variant-numeric: tabular-nums; }
+.count { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.count div { flex: 1 1 150px; min-width: 0; }
+.count strong { flex: none; white-space: nowrap; font-size: 44px; line-height: 1; font-weight: 300; letter-spacing: -0.02em; color: var(--mint); }
+
+.pen { max-width: 900px; margin-bottom: 16px; }
+.panel form.write { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.write .put { gap: 12px; }
+.picks { min-width: 0; margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.picks legend { padding: 0; margin-bottom: 4px; font-size: 14px; color: var(--soft); }
+.picks label { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--soft); cursor: pointer; }
+.picks input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.picks label:has(:checked) { background: rgba(94, 234, 212, 0.18); color: var(--mint); box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.55); }
+.picks label:has(:focus-visible) { outline: 2px solid var(--mint); outline-offset: 2px; }
+.starts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.starts .chip { padding: 0 8px; }
+.write textarea { display: block; min-height: 46svh; padding: 14px; line-height: 1.55; resize: vertical; field-sizing: content; }
+.help { display: grid; gap: 8px; }
+.help div { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 4px 14px; align-items: baseline; font-size: 15px; }
+.help code { display: inline-block; padding: 3px 8px; border-radius: 8px; font-size: 14px; }
+.help dd { color: var(--soft); }
+.save { position: sticky; z-index: 1; bottom: calc(62px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 -16px -16px; padding: 12px 16px; border-radius: 0 0 20px 20px; background: #10171e; }
+.save p { flex: 1 0 100%; }
+/* While writing, messages come at the top, so they never cover these buttons. */
+.pages:has(.save) ~ .toast { inset: calc(16px + env(safe-area-inset-top)) 16px auto; }
+@media (max-width: 480px) { .help div { grid-template-columns: minmax(0, 1fr); } .write .put { grid-template-columns: 1fr; } }
+@media (min-width: 900px) { .save { bottom: 0; } }
