@@ -85,29 +85,24 @@ function Setup({ h, act, say }) {
 
 const Gate = ({ children }) => <><div className="sky" aria-hidden="true" /><main className="gate panel"><h1>Sreevallabh HQ</h1>{children}</main></>;
 
-/** Sign in with a password. The link in the reset email comes back here and opens NewPassword. */
+/** The page has one account, so it only asks for the password. The name is not a secret: the server checks the password and the owner. */
+const LOGIN = 'hq@sreevallabh.me';
 function SignIn({ note, say }) {
-  const [busy, setBusy] = useState(false), [seen, setSeen] = useState(false), [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false), [seen, setSeen] = useState(false);
   const go = async (e) => {
     e.preventDefault(); setBusy(true); say('');
-    const { error } = await db.auth.signInWithPassword({ email: email.trim(), password: new FormData(e.currentTarget).get('password') });
-    if (error) say(error.code === 'invalid_credentials' || /invalid login/i.test(error.message) ? 'That email and password don’t match.' : error.message);
+    const { error } = await db.auth.signInWithPassword({ email: LOGIN, password: new FormData(e.currentTarget).get('password') });
+    if (error) say(error.code === 'invalid_credentials' || /invalid login/i.test(error.message) ? 'Wrong password.' : error.message);
     setBusy(false);
   };
-  const reset = async () => {
-    if (!email.includes('@')) return say('Type your email first, then ask for the link.');
-    const { error } = await db.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/me/` });
-    return say(error ? error.message : 'If that account exists, a link is on its way. Open it in this browser.');
-  };
   return (
-    <Gate><p>Private. One account only.</p>
+    <Gate><p>Private.</p>
       <form className="sign" onSubmit={go}>
-        <label><span>Email</span><input name="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <label><span>Password</span><input name="password" type={seen ? 'text' : 'password'} autoComplete="current-password" required /></label>
+        <input type="email" autoComplete="username" value={LOGIN} readOnly hidden />
+        <label><span>Password</span><input name="password" type={seen ? 'text' : 'password'} autoComplete="current-password" required autoFocus /></label>
         <label className="check"><input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} />Show password</label>
         <p role="alert">{note}</p>
         <button className="solid" disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
-        <button type="button" className="quiet" onClick={reset}>Forgot password</button>
       </form></Gate>
   );
 }
@@ -135,9 +130,9 @@ const LATER = ['food', 'goals', 'life', 'setup'];
 const here = () => { const [tab, arg] = window.location.hash.slice(1).split('/'); return { tab: TABS[tab] ? tab : 'today', arg }; };
 
 function App() {
-  const [session, setSession] = useState(undefined), [owner, setOwner] = useState(null), [h, setH] = useState(null), [at, setAt] = useState(here), [note, setNote] = useState(''), [d, setD] = useState(today), [line, setLine] = useState(''), [reset, setReset] = useState(false);
+  const [session, setSession] = useState(undefined), [owner, setOwner] = useState(null), [h, setH] = useState(null), [at, setAt] = useState(here), [note, setNote] = useState(''), [d, setD] = useState(today), [line, setLine] = useState('');
   const uid = session?.user?.id, consent = new URLSearchParams(window.location.search).get('authorization_id');
-  useEffect(() => { db.auth.getSession().then(({ data }) => setSession(data.session)); const { data } = db.auth.onAuthStateChange((what, s) => { setSession(s); if (what === 'PASSWORD_RECOVERY') setReset(true); }); return () => data.subscription.unsubscribe(); }, []);
+  useEffect(() => { db.auth.getSession().then(({ data }) => setSession(data.session)); const { data } = db.auth.onAuthStateChange((what, s) => setSession(s)); return () => data.subscription.unsubscribe(); }, []);
   useEffect(() => { const f = () => { setAt(here()); window.scrollTo(0, 0); }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   useEffect(() => { if (!note) return undefined; const t = setTimeout(() => setNote(''), 5000); return () => clearTimeout(t); }, [note]);
   const refresh = useCallback(async () => { setD(today()); setH(await load()); }, []);
@@ -149,7 +144,6 @@ function App() {
 
   if (session === undefined) return <Gate><p>Opening</p></Gate>;
   if (!session) return <SignIn note={note} say={setNote} />;
-  if (reset) return <Gate><p>Choose a new password.</p><Form fields={NEW} go={async (v) => { try { await change(v); setReset(false); return true; } catch (e) { setNote(e.message); return false; } }} />{note && <p role="alert">{note}</p>}</Gate>;
   if (owner === false) return <Gate><p>This account can’t open this page.</p><button onClick={() => db.auth.signOut()}>Sign out</button></Gate>;
   if (owner && consent) return <Consent id={consent} />;
   if (!h) return <Gate><p>{note || 'Opening'}</p>{note && <button onClick={() => window.location.reload()}>Try again</button>}</Gate>;
