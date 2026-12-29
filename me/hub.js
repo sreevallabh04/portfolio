@@ -52,6 +52,9 @@ export const load = async () => {
   return got;
 };
 
+/** The number of the latest change, from any device. Tiny, so an open page can ask often. */
+export const newest = async () => ok(await db.from('changes').select('id').eq('undone', false).order('id', { ascending: false }).limit(1))[0]?.id ?? 0;
+
 /** Everything, page by page, for a backup file. */
 export const everything = async () => {
   const out = { saved: new Date().toISOString() };

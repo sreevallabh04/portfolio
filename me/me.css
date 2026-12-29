@@ -48,8 +48,8 @@ nav .later { display: none; }
 nav a { flex: 1; min-width: 0; min-height: 62px; display: grid; justify-items: center; align-content: center; gap: 3px; text-decoration: none; font-size: 12px; color: var(--soft); }
 nav a[aria-current], nav .on { color: var(--mint); font-weight: 600; }
 
-.panel { min-width: 0; padding: 16px; display: grid; align-content: start; gap: 14px; border-radius: 20px; background: var(--glass); box-shadow: var(--glow); }
-.panel > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.panel { min-width: 0; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; border-radius: 20px; background: var(--glass); box-shadow: var(--glow); }
+.panel > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 12px; }
 .panel > header input { width: auto; }
 .panel > header small { white-space: nowrap; }
 .top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 20px; }
@@ -81,6 +81,8 @@ nav a[aria-current], nav .on { color: var(--mint); font-weight: 600; }
 .deck { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .deck > .panel { grid-column: 1 / -1; }
 .deck > .half { grid-column: auto; }
+/* Each card measures itself, so its contents shrink with the card and not with the window. */
+.deck > .panel { container-type: inline-size; }
 .list { display: grid; }
 .entry { width: 100%; min-height: 48px; padding: 6px 0; display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; text-align: left; background: none; border-radius: 10px; text-decoration: none; font-weight: 400; }
 .entry:active { background: none; transform: none; }
@@ -111,13 +113,13 @@ i.tick { display: grid; place-items: center; width: 22px; height: 22px; border: 
 .row a { display: inline-block; padding: 11px 0; }
 .glass { flex: none; position: relative; width: 58px; height: 118px; overflow: hidden; border: 2px solid rgba(230, 245, 250, 0.72); border-top: 0; border-radius: 3px 3px 12px 12px; clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%); background: rgba(230, 245, 250, 0.08); }
 .glass i { position: absolute; inset: auto 0 0; background: linear-gradient(#7fc8ff, #2f7fe0); border-top: 2px solid #c4e6ff; transition: height 500ms ease-out; }
-.ring { position: relative; display: grid; place-items: center; width: 118px; margin: auto; }
+.ring { position: relative; display: grid; place-items: center; width: min(118px, 100%); margin: auto; }
 .ring svg { width: 100%; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke: var(--fill); stroke-width: 5; }
 .ring .on { stroke: var(--mint); stroke-linecap: round; }
 .ring strong { position: absolute; font-size: 24px; font-weight: 400; }
 .pills { display: flex; justify-content: center; gap: 4px; }
-.pills button { flex: 1; min-height: 44px; padding: 0 4px; }
+.pills button { flex: 1; min-width: 0; min-height: 44px; padding: 0 4px; }
 .strip { display: flex; gap: 4px; padding: 8px; overflow-x: auto; scrollbar-width: none; }
 .strip li { flex: 1 0 62px; }
 .strip button { position: relative; width: 100%; min-height: 70px; padding: 6px; display: grid; justify-items: start; align-content: start; gap: 1px; background: none; font-weight: 400; border-radius: 13px; font-size: 13px; }
@@ -266,7 +268,7 @@ main.gate { width: min(100% - 32px, 440px); margin: max(12svh, 24px) auto 24px; 
   nav a:nth-last-child(2) { margin-top: auto; }
   nav .more { display: none; }
   nav a[aria-current] { background: rgba(52, 211, 153, 0.18); }
-  main:not(.gate) { margin-left: 98px; padding: 30px 28px 40px; max-width: 1560px; }
+  main:not(.gate) { margin-left: 98px; padding: 30px max(28px, (100vw - 1858px) / 2) 40px; }
   .first { min-height: calc(100svh - 54px); }
   .deck { margin-top: auto; }
   .strip { order: 1; }
@@ -276,16 +278,36 @@ main.gate { width: min(100% - 32px, 440px); margin: max(12svh, 24px) auto 24px; 
   .toast { bottom: 24px; }
   .after { width: auto; }
 }
-@media (min-width: 1240px) {
+/* Most laptops, where Windows makes everything 125 or 150% larger: two rows of cards, and a greeting that leaves room for them. */
+@media (min-width: 1100px) {
+  .deck { grid-template-columns: repeat(12, 1fr); }
+  .deck > .panel, .deck > .lead { grid-column: span 4; }
+  .deck > .half { grid-column: span 3; }
+  .deck > .all { grid-column: span 6; }
+  .deck .list { max-height: 232px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+}
+@media (min-width: 1100px) and (max-width: 1399px) {
+  .first { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px 24px; align-content: start; min-height: 0; }
+  .first > .strip, .first > .deck { grid-column: 1 / -1; }
+  .hello h1 { font-size: clamp(32px, 3.3vw, 44px); }
+  .hello p { font-size: 15px; }
+  .say { align-self: center; max-width: none; }
+  .deck { margin-top: 0; }
+  .lift .man { height: 190px; width: 96px; }
+}
+/* Everything in one row, with the figure stepping out of its card. */
+@media (min-width: 1400px) {
   .deck { grid-template-columns: 1.35fr 1.25fr 1.1fr 0.95fr 0.8fr 1.15fr; }
   .deck > .panel, .deck > .half, .deck > .lead, .deck > .all { grid-column: auto; }
-  .all .list { grid-template-columns: 1fr; }
-  .deck .list { max-height: 232px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+  .all .list { grid-template-columns: minmax(0, 1fr); }
   .deck .habit small { display: none; }
   .lift { gap: 10px; align-items: end; }
-  .lift .man { width: 116px; height: 246px; margin: -76px 0 0 -8px; }
+  .lift .man { width: clamp(88px, 58cqi, 116px); height: 246px; margin: -76px 0 0 -8px; }
   .glass { width: 50px; }
   .water { gap: 12px; }
+}
+@container (max-width: 240px) { .inline select { padding: 0 6px 0 10px; } .inline .mint { flex: none; padding: 0 12px; } }
+@media (min-width: 1240px) {
   .days { grid-template-columns: repeat(7, 1fr); }
   .days section { min-height: 62svh; padding: 14px 8px; gap: 8px; border-top: 0; border-left: 1px solid var(--line); }
   .days .entry { grid-template-columns: 22px 1fr; align-items: start; gap: 4px 8px; padding: 10px; background: var(--fill); font-size: 15px; line-height: 1.3; }

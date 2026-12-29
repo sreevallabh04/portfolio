@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { add, configured, db, edit, everything, load, pretty, put, remove, rpc, server, shift, today } from './hub';
+import { add, configured, db, edit, everything, load, newest, pretty, put, remove, rpc, server, shift, today } from './hub';
 import { Coach } from './coach';
 import { Chart, Form, Icon, Panel, Row, Top } from './parts';
 import { Goals } from './goals';
@@ -138,6 +138,9 @@ function App() {
   const refresh = useCallback(async () => { setD(today()); setH(await load()); }, []);
   useEffect(() => { setOwner(null); setH(null); if (uid) rpc('is_owner').then(async (yes) => { setOwner(yes); if (yes && !consent) await refresh(); }).catch((e) => setNote(e.message)); }, [uid, consent, refresh]);
   useEffect(() => { const f = () => { if (document.visibilityState === 'visible' && owner && !consent) refresh().catch(() => {}); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [owner, consent, refresh]);
+  // Something sent from WhatsApp, Ballast or another screen shows up here without a reload.
+  const seen = useRef(0); seen.current = h ? h.changes[0]?.id ?? 0 : seen.current;
+  useEffect(() => { if (!owner || consent) return undefined; const t = setInterval(async () => { if (document.visibilityState !== 'visible') return; try { if (await newest() !== seen.current) await refresh(); } catch { /* offline: the next try is in ten seconds */ } }, 10000); return () => clearInterval(t); }, [owner, consent, refresh]);
   const act = async (work, said) => { try { await work(); await refresh(); if (said) setNote(said); return true; } catch (e) { setNote(`Not saved: ${e.message}`); return false; } };
   const clear = useCallback(() => setLine(''), []);
   const toast = note && <div className="toast" role="status">{note}</div>;
