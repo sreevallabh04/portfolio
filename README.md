@@ -1,4 +1,4 @@
-# StreamVallabh Portfolio
+# Sreevallabh's Portfolio
 
 <div align="center">
   <img src="HopeCore.png" alt="StreamVallabh Logo" width="400px"/>
