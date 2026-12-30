@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { TABLET, add, configured, dayAt, db, edit, everything, history, leave, letIn, load, newest, plain, pretty, put, remove, rpc, server, shift, today } from './hub';
+import { STILL, TABLET, add, configured, dayAt, db, edit, everything, history, leave, letIn, load, newest, plain, pretty, put, remove, rpc, server, shift, today } from './hub';
 import { Brain } from './brain';
 import { Coach } from './coach';
 import { Chart, Form, Icon, Panel, Row, Top } from './parts';
@@ -71,6 +71,9 @@ function Setup({ h, act, say }) {
     return () => { on = false; };
   }, [many, gone, h, say]);
   const latest = many === 30 && !gone ? h.changes : far?.of === `${many} ${gone}` ? far.list : far?.list ?? h.changes;
+  // A bank statement is one line among them, in its place.
+  const bank = !gone && h.statement && (latest.length < many || h.statement.id > latest.at(-1).id) ? [h.statement] : [], lines = [...latest, ...bank].sort((a, b) => b.id - a.id);
+  const when = (c) => new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   // A goal and its steps are deleted together, so they come back together, the goal first. A payment's category goes to the whole shop, so that comes back as a whole too.
   const undo = async (c) => {
     const name = (x) => (x.after?.name ?? x.after?.merchant ?? '').toLowerCase(), along = (x) => x.at === c.at && x.actor === c.actor;
@@ -99,7 +102,7 @@ function Setup({ h, act, say }) {
         {!own && <Panel title="Password"><Form fields={NEW} go={(v) => act(() => change(v), 'Password changed')} label="Change" /></Panel>}
         <Brain h={h} act={act} typed={typed} />
         <Panel title="Backup"><p>Your PC saves a copy every Sunday evening if it’s on. The free database keeps none of its own.</p><button className="solid" onClick={() => save().catch((e) => say(e.message))}>Download everything</button></Panel>
-        <Panel title="Latest changes" wide side={<button className="quiet" aria-pressed={gone} onClick={() => { setGone(!gone); setMany(30); }}>{gone ? 'Show all changes' : 'Only what was deleted'}</button>}>{latest.length === 0 && <None>Nothing yet.</None>}{latest.map((c) => <Row key={c.id} sub={`${c.actor}, ${new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`} end={<button className="quiet" onClick={() => act(() => undo(c), 'Undone')}>Undo</button>}>{{ insert: 'Added', update: 'Changed', delete: 'Deleted' }[c.op]} in {c.tbl === 'merchants' ? 'shops' : c.tbl.replace('_', ' ')}: {label(c)}</Row>)}{latest.length >= many && <button onClick={() => setMany(many + 30)}>Show older</button>}</Panel>
+        <Panel title="Latest changes" wide side={<button className="quiet" aria-pressed={gone} onClick={() => { setGone(!gone); setMany(30); }}>{gone ? 'Show all changes' : 'Only what was deleted'}</button>}>{lines.length === 0 && <None>Nothing yet.</None>}{lines.map((c) => c === h.statement ? <Row key={c.id} sub={when(c)}>{c.payments ? `Added ${c.payments.toLocaleString('en-IN')} ${c.payments === 1 ? 'payment' : 'payments'} from a bank statement` : 'Changed payments of a bank statement'}</Row> : <Row key={c.id} sub={`${c.actor}, ${when(c)}`} end={<button className="quiet" onClick={() => act(() => undo(c), 'Undone')}>Undo</button>}>{{ insert: 'Added', update: 'Changed', delete: 'Deleted' }[c.op]} in {c.tbl === 'merchants' ? 'shops' : c.tbl.replace('_', ' ')}: {label(c)}</Row>)}{latest.length >= many && <button onClick={() => setMany(many + 30)}>Show older</button>}</Panel>
       </div>
     </>
   );
@@ -183,7 +186,7 @@ function App() {
   }, [uid, consent, refresh, tries]);
   useEffect(() => { const f = () => { if (document.visibilityState === 'visible' && owner && !consent) refresh().catch(() => {}); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [owner, consent, refresh]);
   // Something sent from WhatsApp, Ballast or another screen shows up here without a reload, and so does a new day.
-  const seen = useRef(0); useEffect(() => { if (h) seen.current = h.changes[0]?.id ?? 0; }, [h]);
+  const seen = useRef(0); useEffect(() => { if (h) seen.current = h.upTo; }, [h]);
   useEffect(() => { if (!owner || consent) return undefined; const t = setInterval(async () => { if (document.visibilityState !== 'visible') return; setD(today()); try { if (await newest() !== seen.current) await refresh(); } catch { /* offline: the next try is in ten seconds */ } }, 10000); return () => clearInterval(t); }, [owner, consent, refresh]);
   const act = async (work, said) => {
     try { await work(); } catch (e) { seen.current = -1; setNote(`Not saved: ${e.message}`); return false; } // it may have been saved all the same, so the next look fetches everything
@@ -202,10 +205,10 @@ function App() {
   const { tab, arg } = at, View = TABS[tab][1], tell = (t) => { setLine(t); window.location.hash = 'coach'; };
   return (
     <>
-      <div className="sky" aria-hidden="true" /><nav aria-label="Sections">{Object.entries(TABS).map(([k, [t]]) => (
-        <a key={k} href={`#${k}`} className={LATER.includes(k) ? 'later' : k === 'more' ? `more${LATER.includes(tab) ? ' on' : ''}` : undefined} aria-current={k === tab ? 'page' : undefined}><Icon of={k} /><span>{t}</span></a>))}</nav>
+      <div className="sky" aria-hidden="true" />{!STILL && <nav aria-label="Sections">{Object.entries(TABS).map(([k, [t]]) => (
+        <a key={k} href={`#${k}`} className={LATER.includes(k) ? 'later' : k === 'more' ? `more${LATER.includes(tab) ? ' on' : ''}` : undefined} aria-current={k === tab ? 'page' : undefined}><Icon of={k} /><span>{t}</span></a>))}</nav>}
       <main key={tab + (['training', 'pages'].includes(tab) ? arg ?? '' : '')} className={tab}><View h={h} act={act} say={setNote} d={d} arg={arg} refresh={refresh} tell={tell} asked={line} clear={clear} /></main>
-      {toast}
+      {!STILL && toast}
     </>
   );
 }

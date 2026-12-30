@@ -18,6 +18,8 @@ export const leave = async () => {
 
 /** Jarvis shows this page on the tablet, and says so in the browser's name. */
 export const TABLET = /\bJarvisTab\//.test(navigator.userAgent);
+/** A page asked for as a still picture, /me/?still=1#pages/its-name: nothing to press and nothing that moves. */
+export const STILL = new URLSearchParams(globalThis.location?.search).get('still') === '1';
 let opened = 0;
 /**
  * There nobody types the password. The page asks the hub for a one-time pass, and Jarvis catches that request and sends it on with its own key,
@@ -77,9 +79,17 @@ const whole = async (make) => {
   }
 };
 
-/** The latest changes that still stand, newest first. */
-const changes = (n, gone) => { const q = db.from('changes').select('id,at,actor,tbl,op,after,before').eq('undone', false); return (gone ? q.eq('op', 'delete') : q).order('id', { ascending: false }).limit(n); };
+/** The latest changes that still stand, newest first. Those of a bank statement are left to `statement`. */
+const changes = (n, gone) => { const q = db.from('changes').select('id,at,actor,tbl,op,after,before').eq('undone', false).neq('actor', 'statement'); return (gone ? q.eq('op', 'delete') : q).order('id', { ascending: false }).limit(n); };
 export const history = async (n, gone) => ok(await changes(n, gone));
+/** The latest bank statement. It arrives as hundreds of changes of one moment, which are told as one. */
+const statement = async () => {
+  const last = ok(await db.from('changes').select('id,at').eq('undone', false).eq('actor', 'statement').order('id', { ascending: false }).limit(1))[0];
+  if (!last) return null;
+  const { count, error } = await db.from('changes').select('id', { count: 'exact', head: true }).eq('undone', false).eq('actor', 'statement').eq('at', last.at).eq('tbl', 'money').eq('op', 'insert');
+  if (error) throw new Error(error.message);
+  return { ...last, payments: count ?? 0 };
+};
 /**
  * Takes back the save that gave a row these values, and what the database changed by itself along with it: all of that carries the same moment.
  * The row itself comes last, so a try that breaks off halfway can be repeated.
@@ -105,8 +115,12 @@ const linked = async () => {
 /** What may use the hub besides this page, and when it last did. Small, so an open page can ask often. */
 export const devices = async () => ok(await linked());
 
+/** The number of the latest change, from any device. Tiny, so an open page can ask often. */
+export const newest = async () => ok(await db.from('changes').select('id').eq('undone', false).order('id', { ascending: false }).limit(1))[0]?.id ?? 0;
+
 export const load = async () => {
-  const d = today();
+  // Asked first: something saved while the tables are on their way may be missing from them, and then the next look must find a newer number.
+  const d = today(), upTo = await newest();
   const q = {
     // Without the routes, which are long. A run's page asks for its own.
     workouts: whole(() => db.from('workouts').select('id,key,title,started,ended,note,exercises,source').order('started', { ascending: false })),
@@ -130,13 +144,11 @@ export const load = async () => {
   };
   // These are newer than the rest, so the page also opens while the database doesn't have them yet.
   const late = (k, r) => (['plan', 'asked', 'budgets', 'studies', 'pages'].includes(k) && missing(r) ? [] : ok(r));
-  const got = Object.fromEntries(await Promise.all(Object.entries(q).map(async ([k, v]) => [k, late(k, await v)])));
-  got.targets = Object.fromEntries(got.targets.map((t) => [t.key, Number(t.value)])); got.at = Date.now(); // so that it's known how old a time in it was
+  const [bank, ...rows] = await Promise.all([statement(), ...Object.entries(q).map(async ([k, v]) => [k, late(k, await v)])]);
+  const got = Object.fromEntries(rows); got.statement = bank;
+  got.targets = Object.fromEntries(got.targets.map((t) => [t.key, Number(t.value)])); got.upTo = upTo; got.at = Date.now(); // so that it's known how old a time in it was
   return got;
 };
-
-/** The number of the latest change, from any device. Tiny, so an open page can ask often. */
-export const newest = async () => ok(await db.from('changes').select('id').eq('undone', false).order('id', { ascending: false }).limit(1))[0]?.id ?? 0;
 
 /** The brain: the rules, and what Jarvis remembers. With {forget: [ref]} it forgets those first. */
 export const brain = async (body = {}) => {
