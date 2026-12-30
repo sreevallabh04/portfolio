@@ -5,6 +5,8 @@ const url = import.meta.env.VITE_HUB_URL;
 const key = import.meta.env.VITE_HUB_KEY;
 export const configured = Boolean(url && key);
 export const server = `${url}/functions/v1/hub`;
+/** A way into the server, run next to its database (Singapore). Left to itself it runs near the visitor, and every look-up crosses the sea: two seconds more. */
+const at = (path) => `${server}${path}?forceFunctionRegion=ap-southeast-1`;
 // The key is public by design. The database itself lets in one signed-in account and nobody else.
 // Nothing it answers is kept in the browser's cache, where it would outlive signing out.
 export const db = configured ? createClient(url, key, { auth: { flowType: 'pkce', storageKey: 'hub' }, global: { fetch: (to, how) => fetch(to, { ...how, cache: 'no-store' }) } }) : null;
@@ -136,8 +138,21 @@ export const load = async () => {
 /** The number of the latest change, from any device. Tiny, so an open page can ask often. */
 export const newest = async () => ok(await db.from('changes').select('id').eq('undone', false).order('id', { ascending: false }).limit(1))[0]?.id ?? 0;
 
+/** The brain: the rules, and what Jarvis remembers. With {forget: [ref]} it forgets those first. */
+export const brain = async (body = {}) => {
+  const { data } = await db.auth.getSession();
+  const r = await fetch(at('/know'), { method: 'POST', headers: { authorization: `Bearer ${data.session?.access_token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => null); if (!r.ok || !j) throw new Error(r.status === 404 ? 'The server doesn’t have this part yet.' : j?.error ?? 'No connection right now.');
+  return j;
+};
+/** Questions to the AI today, for each device. */
+export const used = async () => ok(await db.from('ai_usage').select('device, calls, failed').eq('day', today()).eq('kind', 'all').order('calls', { ascending: false }));
+
 /** Everything, page by page, for a backup file. */
 export const everything = async () => {
+  // the server's own copy has every table, what the coach goes by and what Jarvis remembers; one from before it could do that is read table by table
+  const { data } = await db.auth.getSession(), whole = await fetch(at('/export'), { headers: { authorization: `Bearer ${data.session?.access_token}` } }).catch(() => null);
+  if (whole?.ok) return whole.json();
   const out = { saved: new Date().toISOString() };
   for (const t of ['workouts', 'foods', 'meals', 'measures', 'habits', 'goals', 'items', 'money', 'merchants', 'budgets', 'studies', 'pages', 'people', 'targets', 'plan_changes', 'coach', 'coach_notes']) {
     out[t] = [];
@@ -156,7 +171,7 @@ export const routeOf = async (id) => ok(await db.from('workouts').select('route'
 /** One line to the coach. {} gives the talk so far, {say} an answer, {new: true} a fresh talk, {about: key} a comment on one workout. */
 export const coach = async (body) => {
   const { data } = await db.auth.getSession();
-  const r = await fetch(`${server}/coach`, { method: 'POST', headers: { authorization: `Bearer ${data.session?.access_token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+  const r = await fetch(at('/coach'), { method: 'POST', headers: { authorization: `Bearer ${data.session?.access_token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
   const j = await r?.json().catch(() => null);
   if (!r?.ok || !j) throw new Error(j?.error ?? 'The coach can’t be reached. Check your connection.');
   return j;

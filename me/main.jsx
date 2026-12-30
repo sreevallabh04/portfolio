@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { TABLET, add, configured, dayAt, db, edit, everything, history, leave, letIn, load, newest, plain, pretty, put, remove, rpc, server, shift, today } from './hub';
+import { Brain } from './brain';
 import { Coach } from './coach';
 import { Chart, Form, Icon, Panel, Row, Top } from './parts';
 import { Goals } from './goals';
@@ -94,6 +95,7 @@ function Setup({ h, act, say }) {
         <Panel title="Targets"><Form keep fields={[['kcal', 'Calories a day', 'number', { defaultValue: h.targets.kcal, min: 1500, max: 4500, required: true }], ['protein', 'Protein, g', 'number', { defaultValue: h.targets.protein, min: 50, max: 300, required: true }], ['sleep_h', 'Sleep, hours', 'number', { defaultValue: h.targets.sleep_h, min: 5, max: 10, required: true }], ['water_ml', 'Water, ml', 'number', { defaultValue: h.targets.water_ml ?? 3000, min: 1000, max: 6000, required: true }]]}
           go={(v) => act(async () => { if (Object.keys(v).length) await put('targets', Object.entries(v).map(([key, value]) => ({ key, value })), 'key'); }, 'Saved')} /></Panel>
         {!own && <Panel title="Password"><Form fields={NEW} go={(v) => act(() => change(v), 'Password changed')} label="Change" /></Panel>}
+        <Brain h={h} act={act} typed={typed} />
         <Panel title="Backup"><p>Your PC saves a copy every Sunday evening if it’s on. The free database keeps none of its own.</p><button className="solid" onClick={() => save().catch((e) => say(e.message))}>Download everything</button></Panel>
         <Panel title="Latest changes" wide side={<button className="quiet" aria-pressed={gone} onClick={() => { setGone(!gone); setMany(30); }}>{gone ? 'Show all changes' : 'Only what was deleted'}</button>}>{latest.length === 0 && <None>Nothing yet.</None>}{latest.map((c) => <Row key={c.id} sub={`${c.actor}, ${new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`} end={<button className="quiet" onClick={() => act(() => undo(c), 'Undone')}>Undo</button>}>{{ insert: 'Added', update: 'Changed', delete: 'Deleted' }[c.op]} in {c.tbl === 'merchants' ? 'shops' : c.tbl.replace('_', ' ')}: {label(c)}</Row>)}{latest.length >= many && <button onClick={() => setMany(many + 30)}>Show older</button>}</Panel>
       </div>

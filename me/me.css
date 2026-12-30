@@ -339,3 +339,6 @@ main.gate { width: min(100% - 32px, 440px); margin: max(12svh, 24px) auto 24px; 
 }
 @media (prefers-reduced-transparency: reduce) { :root { --glass: #0d141b; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* the rules in Setup > Brain */
+.rules { display: block; margin: 8px 0 10px; padding: 12px 14px; line-height: 1.5; resize: vertical; field-sizing: content; min-height: 180px; max-height: 60svh; }
