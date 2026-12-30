@@ -8,8 +8,11 @@ export const HABITS = {
   skin: ['Skin', 'Morning and night routine', 'Wash and moisturise once'],
   career: ['Career', 'One focused hour', '5 minutes, one line logged'],
 };
-export const SPLIT = ['Easy run', 'Lower A', 'Push', 'Pull', 'Lower B', 'Upper', 'Run'];
+/** The week of the 2027 plan from Sunday on, for days Ballast hasn't sent. Upper is on every other Sunday, from 10 January to 22 August. */
+export const SPLIT = ['Upper', 'Lower A', 'Push', 'Easy run', 'Lower B', 'Pull', 'Long run'];
 export const weekday = (d) => new Date(d).getUTCDay();
+const STARTS = { Pull: '12:00', Upper: '10:00' }; // the other lifts start at 7:00
+export const usual = (d) => (weekday(d) || (d >= '2027-01-10' && d <= '2027-08-22' && ((Date.parse(d) - Date.parse('2027-01-10')) / 86400000) % 14 === 0) ? SPLIT[weekday(d)] : 'Rest');
 export const monday = (d) => shift(d, -((weekday(d) + 6) % 7));
 export const sum = (list, k) => list.reduce((n, x) => n + Number(x[k]), 0);
 
@@ -43,7 +46,7 @@ export const moved = (w) => Math.round(w.exercises.flatMap((e) => e.sets).reduce
 
 /** One day of training: what Ballast worked out, what was asked for since then, and what is already done. */
 export function planned(h, day, d) {
-  const p = h.plan[0], known = p?.days.find((x) => x.day === day), title = known?.title ?? SPLIT[weekday(day)];
+  const p = h.plan[0], known = p?.days.find((x) => x.day === day), title = known?.title ?? usual(day);
   const ask = h.asked.find((c) => c.kind === 'day' && c.day === day && (!p || at(c.made) > at(p.at)));
   const name = ask ? called(ask.value) : title, run = /run/i.test(name), rest = name === 'Rest';
   const mine = h.workouts.filter((w) => w.started.slice(0, 10) === day), did = mine.find((w) => (run ? isRun(w) : w.title === name)) ?? (rest ? mine[0] : undefined);
@@ -65,7 +68,7 @@ export function agenda(h, day, d) {
   const t = planned(h, day, d), goal = (i) => h.goals.find((g) => g.id === i.goal)?.title;
   const list = h.items.filter((i) => i.area === 'task' && i.due && i.status !== 'dropped' && stillOn(h, i) && (i.due === day || (day === d && i.due < d && i.status === 'open')))
     .map((i) => ({ key: i.id, id: i.id, title: i.title, time: i.starts?.slice(0, 5) ?? '', done: i.status === 'done', late: i.due < day, sub: i.due < day ? `Since ${pretty(i.due)}` : goal(i) }));
-  if (!t.rest || t.did) list.push({ key: 'train', train: true, title: t.did?.title ?? t.name, time: t.did?.started.slice(11, 16) ?? (t.run ? '' : '06:30'), done: t.state === 'done', missed: t.state === 'missed', href: t.did ? `#training/${t.did.id}` : `#training/${day}` });
+  if (!t.rest || t.did) list.push({ key: 'train', train: true, title: t.did?.title ?? t.name, time: t.did?.started.slice(11, 16) ?? (t.run ? '' : STARTS[t.name] ?? '07:00'), done: t.state === 'done', missed: t.state === 'missed', href: t.did ? `#training/${t.did.id}` : `#training/${day}` });
   h.people.forEach((p) => p.birthday && nextBirthday(p.birthday, day) === day && list.push({ key: p.id, title: `${p.name}’s birthday`, time: '', mark: true }));
   return list.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
 }
