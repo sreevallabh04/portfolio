@@ -115,6 +115,8 @@ function Hero({ title, page }) {
 }
 
 const PIN = 'M12 16.5V21.5M8.5 3h7l-1 6.5 3.5 3.5v3H6v-3l3.5-3.5z';
+/** What fits in a picture: the numbers beside a chart give way when there are more than two charts. */
+const pictured = (all) => { const of = all.filter((b) => b.t !== 'table'); return (of.filter((b) => b.t === 'chart' || b.t === 'rank').length > 2 ? of.filter((b) => b.t !== 'facts') : of).slice(0, 4); };
 /** Keeps a page on Today. Says so for a moment when it's done. A database without that column yet has no button. */
 export function Pin({ p, act }) {
   const [busy, once] = useOnce(), [done, setDone] = useState('');
@@ -130,7 +132,7 @@ export function Shown({ p, h, d, act, notes, children }) {
   // A choice shows at once and is saved after that. If it can't be saved, the page goes back.
   const [mine, setMine] = useState(null), page = useShown(mine ?? p.view, h, d), turn = useRef(0);
   const go = async (view) => { const n = ++turn.current; setMine(view); await act(() => edit('pages', p.id, { view })); if (turn.current === n) setMine(null); };
-  const root = useRef(null), blocks = STILL ? page.blocks?.filter((b) => b.t !== 'table').slice(0, 4) : page.blocks; useStill(root, page);
+  const root = useRef(null), blocks = STILL && page.blocks ? pictured(page.blocks) : page.blocks; useStill(root, page);
   if (page.why) return <div className="shown lost" ref={root}><div className="bits"><a className="back" href="#pages"><Icon of="back" />Pages</a><Panel title={p.title} kind="lone"><p>{page.why}</p><div className="does">{children}</div></Panel>{notes}</div></div>;
   const { time, by } = ways(page);
   return (

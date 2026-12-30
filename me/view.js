@@ -93,7 +93,7 @@ function dates(t, d) {
   const m = t.match(/(?<!\b(?:the|past|this|over) )\blast (week|month)\b/); if (m) { const to = shift(START[m[1]](d), -1); return { from: START[m[1]](to), to }; }
   const w = t.match(/\bsince (?:last )?(\w+day)\b/), n = w ? WEEKDAYS.indexOf(w[1]) : -1; if (n >= 0) return { from: shift(d, -(((new Date(d).getUTCDay() - n + 6) % 7) + 1)) };
   // "may" and "march" are also words of their own: they're months only after one of these
-  const found = [...t.matchAll(NAMED)].filter((x) => !/^(?:may|march|mar)$/.test(x[2]) || x[1] || x[4] || /\b(?:in|for|of|since|from|during|until|till|to|and|between|with|vs|against|than|last) +$/.test(t.slice(0, x.index))).map((x) => {
+  const found = [...t.matchAll(NAMED)].filter((x) => !/^(?:may|march|mar)$/.test(x[2]) || x[1] || x[4] || /\b(?:in|for|of|since|from|during|until|till|to|and|between|with|vs|against|than|last|about|only|just|me) +$/.test(t.slice(0, x.index))).map((x) => {
     const month = MONTHS.findIndex((k) => k.startsWith(x[2].slice(0, 3))) + 1, no = x[1] ?? x[3], on = (y) => `${y}-${String(month).padStart(2, "0")}-${String(no ?? 1).padStart(2, "0")}`, y = x[4] ?? (on(d.slice(0, 4)) > d ? d.slice(0, 4) - 1 : d.slice(0, 4));
     return { x: on(y), no, before: t.slice(0, x.index) };
   }).filter((x) => real(x.x) && x.x <= d);
@@ -115,6 +115,14 @@ export function range(ask, d) {
   const rest = out.days && m ? t.replace(m[0], " ") : t; // so that "for a week" isn't read twice
   if ((m = rest.match(/\b(dai|week|month)ly\b|\b(?:per|a|each|every|by) (day|week|month)\b/))) out.by = m[1] ? { dai: "day", week: "week", month: "month" }[m[1]] : m[2];
   return out;
+}
+/** The first and the last day of what someone calls "last week", "in November", "yesterday", "on Monday" or "on 5 November". Null when it names no days. */
+export function daysOf(said, d) {
+  const t = said.toLowerCase(), r = range(said, d), one = (x) => ({ from: x, to: x });
+  if (r.from) return { from: r.from, to: r.to ?? d }; if (r.span) return { from: r.span === "year" ? `${d.slice(0, 4)}-01-01` : START[r.span](d), to: d }; if (r.days) return { from: shift(d, 1 - r.days), to: d };
+  if (/\byesterday\b/.test(t)) return one(shift(d, -1)); if (/\btoday\b/.test(t)) return one(d);
+  const n = WEEKDAYS.findIndex((x) => t.includes(x)); if (n >= 0) return one(shift(d, -((new Date(d).getUTCDay() - n + 7) % 7)));
+  const x = dates(`from ${t.replace(/^.*?\bon (?:the )?/, "")}`, d); return x ? one(x.from) : null;
 }
 /** A page from nothing but what was asked, for when no AI is there to pick. Null when nothing in it can be drawn. */
 export function guess(ask, h, d) {
@@ -290,10 +298,12 @@ export function make(v, h, d, { worked } = {}) {
   const bare = ({ m, all, facts, ...c }) => c, side = (c) => ({ t: "facts", name: c.word, of: c.facts });
   const table = first && first.points.some((p) => p.y) && { t: "table", name: `Latest: ${first.word.toLowerCase()}`, unit: first.unit, digits: first.clock ? 2 : first.digits, clock: first.clock, by: first.by, rows: first.points.filter((p) => p.y !== null && (p.y > 0 || !first.zero)).slice(-6).reverse() };
   const blocks = first ? [bare(first), first.facts.length ? side(first) : link || side(first), ...(second ? [bare(second), ...(first.facts.length || !link ? [link || side(second)] : [])] : []), ...charts.filter((c) => c !== first && c !== second).map(bare), ...lists, table].filter((b) => b && !(b.t === "facts" && !b.of.length)) : [...lists, ...charts.map(bare)];
-  return { say: lead.say, sub: lead.sub, when: during(v.from ? { from: a, to: past && d } : v, wanted, today), hero: sky(v, h, today), blocks: sized(blocks), link: link || null };
+  return { say: lead.say, sub: lead.sub, when: during(v.from ? { from: a, to: past && d } : v, wanted, today), hero: sky(v, h, today), blocks: sized(blocks), link: link || null, told: told.map(({ k, say, sub }) => ({ k, say, sub })) };
 }
-/** The short answer for a message: the headline, what's under it, and what the page says about the second thing. */
-export function answer(page) {
+/** The short answer for a message: the headline, what's under it, and what the page says about the second thing. About `added` alone when something was put on it. */
+export function answer(page, added = []) {
+  const now = page.told.filter((x) => added.includes(x.k)); if (now.length) return now.slice(0, 3).map((x, _, all) => (all.length > 1 ? x.say : `${x.say} ${x.sub}`.trim())).join(" ");
+  if (!page.link && page.told.length > 1) return [page.say, ...page.told.slice(1, 4).map((x) => x.say)].join(" ");
   const other = page.link && (page.link.n >= ENOUGH || page.link.say) ? ` ${page.link.name}: ${page.link.say[0].toLowerCase()}${page.link.say.slice(1)}` : "";
   return `${page.say} ${page.sub}`.trim() + other;
 }
