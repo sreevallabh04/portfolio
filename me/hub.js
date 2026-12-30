@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { shift } from './hub-days.js';
+import { since } from './year.js';
 
 const url = import.meta.env.VITE_HUB_URL;
 const key = import.meta.env.VITE_HUB_KEY;
@@ -131,7 +132,7 @@ export const load = async () => {
     earlier: whole(() => db.from('habits').select('day,habit').lt('day', shift(d, -190))), // only for the days shown up, which never start again
     goals: db.from('goals').select('*').order('created_at'),
     items: whole(() => db.from('items').select('*').order('created_at', { ascending: false })),
-    money: whole(() => db.from('money').select('*').gte('day', shift(d, -400)).order('day', { ascending: false })),
+    money: whole(() => db.from('money').select('*').gte('day', since(d)).order('day', { ascending: false })),
     budgets: db.from('budgets').select('*').order('category'),
     studies: whole(() => db.from('studies').select('*').gte('day', shift(d, -400)).order('day', { ascending: false })),
     pages: db.from('pages').select('*').order('title'),
