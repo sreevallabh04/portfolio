@@ -6,6 +6,7 @@ import { Chart, Form, Icon, Panel, Row, Top } from './parts';
 import { Goals } from './goals';
 import { Learn } from './learn';
 import { Money } from './money';
+import { rupees } from './spend';
 import { Pages } from './pages';
 import { series, sum } from './stats';
 import { Today } from './today';
@@ -63,18 +64,20 @@ function Setup({ h, act, say }) {
     return () => { on = false; };
   }, [many, gone, h, say]);
   const latest = many === 30 && !gone ? h.changes : far?.of === `${many} ${gone}` ? far.list : far?.list ?? h.changes;
-  // A goal and its steps are deleted together, so they come back together, the goal first.
+  // A goal and its steps are deleted together, so they come back together, the goal first. A payment's category goes to the whole shop, so that comes back as a whole too.
   const undo = async (c) => {
-    const lot = c.op === 'delete' && ['goals', 'items'].includes(c.tbl) ? latest.filter((x) => x.op === 'delete' && x.at === c.at && x.actor === c.actor && ['goals', 'items'].includes(x.tbl)).sort((a, b) => (b.tbl === 'goals') - (a.tbl === 'goals')) : [c];
+    const name = (x) => (x.after?.name ?? x.after?.merchant ?? '').toLowerCase(), along = (x) => x.at === c.at && x.actor === c.actor;
+    const lot = c.op === 'delete' && ['goals', 'items'].includes(c.tbl) ? latest.filter((x) => x.op === 'delete' && along(x) && ['goals', 'items'].includes(x.tbl)).sort((a, b) => (b.tbl === 'goals') - (a.tbl === 'goals'))
+      : c.op === 'update' && c.tbl === 'money' && c.actor !== 'email' && name(c) ? [c, ...latest.filter((x) => x !== c && along(x) && ['money', 'merchants'].includes(x.tbl) && name(x) === name(c))] : [c];
     for (const x of lot) { const r = await rpc('undo_change', { change: x.id }); if (r !== 'undone' && x.id === c.id) throw new Error(r); }
   };
-  const label = (c) => { const r = c.after ?? c.before; if (c.tbl === 'budgets') return `${r.category || 'month'} budget ₹${r.amount}`; if (c.tbl === 'studies') return `${r.minutes} minutes of ${r.topic}`; return r.name ?? r.title ?? r.habit ?? (r.exercise || (c.tbl === 'plan_changes' ? `${r.day ?? ''} ${r.value}`.trim() : null)) ?? (r.kind ? `${r.kind.replace('_', ' ')} ${r.value ?? r.amount}` : r.key); };
+  const label = (c) => { const r = c.after ?? c.before; if (c.tbl === 'budgets') return `${r.category || 'month'} budget ₹${r.amount}`; if (c.tbl === 'money') return [rupees(r.amount), r.merchant || r.note, r.category].filter(Boolean).join(', '); if (c.tbl === 'merchants') return [r.name.replace(/(^|\s)\S/g, (x) => x.toUpperCase()), r.category].filter(Boolean).join(', '); if (c.tbl === 'studies') return `${r.minutes} minutes of ${r.topic}`; return r.name ?? r.title ?? r.habit ?? (r.exercise || (c.tbl === 'plan_changes' ? `${r.day ?? ''} ${r.value}`.trim() : null)) ?? (r.kind ? `${r.kind.replace('_', ' ')} ${r.value ?? r.amount}` : r.key); };
   return (
     <>
       <Top title="Setup"><button onClick={leave}>Sign out</button></Top>
       <div className="grid">
         <Panel title="Devices">
-          {h.devices.filter((x) => !x.revoked).map((x) => <Row key={x.id} sub={`${{ gym: 'Workouts only', life: 'Everything except money, people and pages', all: 'Everything' }[x.scope]}. ${x.last_used ? `Last used ${pretty(dayAt(x.last_used))}` : 'Not used yet'}`} end={<button className="quiet" onClick={() => act(() => rpc('revoke_device', { device: x.id }), 'Shut out. If it was lost, sign out all other screens too.')}>Shut out</button>}>{x.name}</Row>)}
+          {h.devices.filter((x) => !x.revoked).map((x) => <Row key={x.id} sub={`${{ gym: 'Workouts only', life: 'Everything except money, people and pages', mail: 'Hands in payment mails only', all: 'Everything' }[x.scope]}. ${x.last_used ? `Last used ${pretty(dayAt(x.last_used))}` : 'Not used yet'}`} end={<button className="quiet" onClick={() => act(() => rpc('revoke_device', { device: x.id }), 'Shut out. If it was lost, sign out all other screens too.')}>Shut out</button>}>{x.name}</Row>)}
           {code ? <div className="code"><p>{code.device === 'Ballast' ? 'On the phone that has Ballast:' : 'Give Jarvis this code:'}</p><strong>{code.code.slice(0, 5)}-{code.code.slice(5)}</strong>
               {code.device === 'Ballast' && <a className="solid" href={`ballast://pair?u=${encodeURIComponent(server)}&c=${code.code}`}>Open Ballast and connect</a>}<small>Works once, for 10 minutes. Nobody else should see it.</small></div>
             : <div className="stack"><button className={linked('Ballast') ? '' : 'solid'} onClick={() => pair('Ballast', 'gym')}>Connect Ballast{linked('Ballast') && ' again'}</button><button className={linked('Jarvis') ? '' : 'solid'} onClick={() => pair('Jarvis', linked('Jarvis')?.scope ?? 'all')}>Connect Jarvis {linked('Jarvis') ? 'again' : 'with everything'}</button>
@@ -87,7 +90,7 @@ function Setup({ h, act, say }) {
           go={(v) => act(async () => { if (Object.keys(v).length) await put('targets', Object.entries(v).map(([key, value]) => ({ key, value })), 'key'); }, 'Saved')} /></Panel>
         <Panel title="Password"><Form fields={NEW} go={(v) => act(() => change(v), 'Password changed')} label="Change" /></Panel>
         <Panel title="Backup"><p>Your PC saves a copy every Sunday evening if it’s on. The free database keeps none of its own.</p><button className="solid" onClick={() => save().catch((e) => say(e.message))}>Download everything</button></Panel>
-        <Panel title="Latest changes" wide side={<button className="quiet" aria-pressed={gone} onClick={() => { setGone(!gone); setMany(30); }}>{gone ? 'Show all changes' : 'Only what was deleted'}</button>}>{latest.length === 0 && <None>Nothing yet.</None>}{latest.map((c) => <Row key={c.id} sub={`${c.actor}, ${new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`} end={<button className="quiet" onClick={() => act(() => undo(c), 'Undone')}>Undo</button>}>{{ insert: 'Added', update: 'Changed', delete: 'Deleted' }[c.op]} in {c.tbl.replace('_', ' ')}: {label(c)}</Row>)}{latest.length >= many && <button onClick={() => setMany(many + 30)}>Show older</button>}</Panel>
+        <Panel title="Latest changes" wide side={<button className="quiet" aria-pressed={gone} onClick={() => { setGone(!gone); setMany(30); }}>{gone ? 'Show all changes' : 'Only what was deleted'}</button>}>{latest.length === 0 && <None>Nothing yet.</None>}{latest.map((c) => <Row key={c.id} sub={`${c.actor}, ${new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`} end={<button className="quiet" onClick={() => act(() => undo(c), 'Undone')}>Undo</button>}>{{ insert: 'Added', update: 'Changed', delete: 'Deleted' }[c.op]} in {c.tbl === 'merchants' ? 'shops' : c.tbl.replace('_', ' ')}: {label(c)}</Row>)}{latest.length >= many && <button onClick={() => setMany(many + 30)}>Show older</button>}</Panel>
       </div>
     </>
   );

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Body, worked } from './body';
-import { add, addAll, edit, nowIs, one, pretty, put, remove, shift } from './hub';
+import { add, addAll, edit, nowIs, one, pretty, put, remove, shift, takeBack, unadd } from './hub';
+import { keysOf } from './money';
 import { Form, Icon, Meter, Panel, Row, rest, useOnce } from './parts';
 import { flip, forCoach, tasks } from './say';
-import { incoming, rupees, spends } from './spend';
+import { ago, already, incoming, quietly, rupees, spends } from './spend';
 import { HABITS, agenda, nextBirthday, planned, shown, sum, weekday } from './stats';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -12,30 +13,36 @@ const setCount = (list) => list.reduce((n, e) => n + (Array.isArray(e.sets) ? e.
 const SENDS = { money: 'Log it as spent', task: 'Add it as a task', coach: 'Send it to the coach' };
 /** Type the day in one sentence. What was spent goes to Money, and what isn't a task goes to the coach. */
 function Say({ d, now, act, tell, money }) {
-  const [line, setLine] = useState(''), [flips, setFlips] = useState([]), [last, setLast] = useState(null), [force, setForce] = useState(null), [busy, once] = useOnce(), typed = useRef('');
+  const [line, setLine] = useState(''), [flips, setFlips] = useState([]), [last, setLast] = useState(null), [force, setForce] = useState(null), [apart, setApart] = useState(false), [busy, once] = useOnce(), typed = useRef('');
   const paid = line.trim() ? spends(line, d, money) : [], to = force ?? (paid.length ? 'money' : forCoach(line) || incoming(line) ? 'coach' : 'task');
   const list = line.trim() && to === 'task' ? tasks(line, d, now).map((t, i) => (flips.includes(i) && t.time ? flip(t) : t)) : [];
-  const change = (v, done = null) => { typed.current = v; setLine(v); setFlips([]); setForce(null); setLast(done); };
+  const here = to === 'money' && !apart ? already(paid, money) : []; // what came in by email already
+  const change = (v, done = null) => { typed.current = v; setLine(v); setFlips([]); setForce(null); setApart(false); setLast(done); };
   const go = (e) => {
     e.preventDefault(); if (!line.trim() || typed.current !== line) return;
     if (to === 'coach') { tell(line.trim()); return; }
-    const [tbl, rows, text] = to === 'money' ? ['money', paid, `Added ${paid.map((x) => `${rupees(x.amount)} for ${(x.note || x.category).toLowerCase()}`).join(' and ')}.`]
-      : ['items', list.map((t) => ({ area: 'task', title: t.title.slice(0, 300), due: t.day, starts: t.time })), `Added ${list.length} ${list.length === 1 ? 'thing' : 'things'}.`];
+    const spent = to === 'money', tbl = spent ? 'money' : 'items', rows = spent ? paid.filter((_, i) => !here[i]) : list.map((t) => ({ area: 'task', title: t.title.slice(0, 300), due: t.day, starts: t.time }));
+    // A payment that is here from email isn't added again. It gets these words as its note.
+    const had = here.filter(Boolean), notes = paid.map((x, i) => here[i] && { id: here[i].id, now: quietly(x, here[i]) }).filter((m) => m && Object.keys(m.now).length);
+    const text = spent ? [rows.length > 0 && `Added ${rows.map((x) => `${rupees(x.amount)} for ${(x.note || x.category).toLowerCase()}`).join(' and ')}.`, had.length > 0 && `${had.map((x) => rupees(x.amount)).join(' and ')} came in by email already${notes.length ? `, so your note is on ${had.length > 1 ? 'them' : 'it'} now` : ''}.`].filter(Boolean).join(' ') : `Added ${list.length} ${list.length === 1 ? 'thing' : 'things'}.`;
     // The box is free again as soon as this is saved. What was typed in the meantime stays in it.
-    if (rows.length) once((free) => act(async () => { const ids = await addAll(tbl, rows); change(rest(typed.current, line), { tbl, text, ids }); free(); }));
+    if (rows.length || had.length) once((free) => act(async () => {
+      const ids = rows.length ? await addAll(tbl, rows) : []; for (const m of notes) await edit('money', m.id, m.now);
+      change(rest(typed.current, line), { text, back: ids.length + notes.length > 0 && (() => Promise.all([ids.length > 0 && unadd(tbl, ids), ...notes.map((m) => takeBack('money', m.id, m.now))])) }); free();
+    }));
   };
-  const undo = async () => { if (await act(() => Promise.all(last.ids.map((id) => remove(last.tbl, id))))) setLast(null); };
+  const undo = async () => { if (await act(last.back)) setLast(null); };
   const when = (x) => <span className="chip">{x === d ? 'Today' : pretty(x, { weekday: 'short', day: 'numeric', month: 'short', ...(x.slice(0, 4) !== d.slice(0, 4) && { year: 'numeric' }) })}</span>;
   return (
     <div className="say">
       <form onSubmit={go}><input aria-label="Type your day in one sentence, what you spent, or anything for the coach" placeholder="Your day, or what you spent" value={line} onChange={(e) => change(e.target.value)} autoComplete="off" maxLength={4000} enterKeyHint="done" />
         <button className="white" disabled={!line.trim() || busy}>{busy ? 'Adding' : to === 'coach' && line.trim() ? 'Ask coach' : 'Add'}</button></form>
       {line.trim() && <div className="heard">
-        {to === 'money' && paid.map((x, i) => <p key={i}><b>{rupees(x.amount)}</b>{x.note && <span>{x.note}</span>}<span className="chip">{x.category[0].toUpperCase() + x.category.slice(1)}</span>{when(x.day)}</p>)}
+        {to === 'money' && paid.map((x, i) => <p key={i}><b>{rupees(x.amount)}</b>{x.note && <span>{x.note}</span>}<span className="chip">{x.category[0].toUpperCase() + x.category.slice(1)}</span>{when(x.day)}{here[i] && <small>Here already from your email{Number(here[i].amount) !== x.amount && ` as ${rupees(here[i].amount)}`}{here[i].merchant && `, to ${here[i].merchant}`}. Add puts your note on it.</small>}</p>)}
         {list.map((t, i) => <p key={i}><b>{t.title}</b>{when(t.day)}
           {t.time && (t.sure ? <span className="chip">{t.time}</span> : <button type="button" className="chip" onClick={() => setFlips([...flips, i])}>{t.time}? Tap to change</button>)}</p>)}
-        <div className="step">{['money', 'task', 'coach'].filter((k) => k !== to && (k !== 'money' || paid.length)).map((k) => <button key={k} type="button" className="link" onClick={() => setForce(k)}>{SENDS[k]} instead</button>)}</div></div>}
-      {last && !line && <p role="status">{last.text} <button type="button" className="link" onClick={undo}>Undo</button></p>}
+        <div className="step">{['money', 'task', 'coach'].filter((k) => k !== to && (k !== 'money' || paid.length)).map((k) => <button key={k} type="button" className="link" onClick={() => setForce(k)}>{SENDS[k]} instead</button>)}{here.some(Boolean) && <button type="button" className="link" onClick={() => setApart(true)}>It’s another payment</button>}</div></div>}
+      {last && !line && <p role="status">{last.text} {last.back && <button type="button" className="link" onClick={undo}>Undo</button>}</p>}
     </div>
   );
 }
@@ -99,11 +106,13 @@ export function Today({ h, act, d, tell }) {
   const body = (v) => act(() => Promise.all(Object.entries(v).map(([kind, value]) => (value === null ? remove('measures', of(kind).id) : put('measures', { day, kind, value }, 'day,kind')))), 'Saved');
   const soon = [...h.items.filter((i) => i.area !== 'task'), ...h.goals].filter((i) => i.status === 'open' && i.due && i.due <= shift(d, 14)).map((i) => ({ key: i.id, day: i.due, title: i.title }))
     .concat(h.people.flatMap((p) => [p.birthday && { key: `${p.id}b`, day: nextBirthday(p.birthday, d), title: `${p.name}’s birthday` }, p.next_contact && { key: `${p.id}c`, day: p.next_contact, title: `Get in touch with ${p.name}` }]).filter((x) => x && x.day <= shift(d, 14))).sort((a, b) => a.day.localeCompare(b.day));
+  const looked = Date.parse(keysOf(h.devices)[0]?.last_used), quiet = h.at - looked > 6 * 3600000; // the script that reads payment mails looks every five minutes
   const line = <li key="now" className="now"><span>Now</span><hr /><time>{now}</time></li>;
   return (
     <>
       <div className="first"><header className="hello"><p>{pretty(day, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>{day === d ? `Good ${part === 'night' ? 'evening' : part}, Sreevallabh` : pretty(day, { weekday: 'long' })}</h1></header>
       <Say d={d} now={now} act={act} tell={tell} money={h.money} />
+      {quiet && <p className="why">Your payment emails were last checked {ago(h.at - looked)}, so Money may be missing some. <a href="#money">See what to do</a></p>}
       <ol className="strip panel">{Array.from({ length: 14 }, (_, i) => shift(d, i - 2)).map((x) => { const n = agenda(h, x, d); return (
         <li key={x}><button aria-current={x === day ? 'date' : undefined} onClick={() => setChosen({ on: d, day: x })}><span>{x === d ? 'Today' : `${DAYS[weekday(x)]}${x.endsWith('-01') ? `, ${pretty(x, { month: 'short' })}` : ''}`}</span><strong>{+x.slice(8)}</strong>
           <span className="dots"><span className="only-heard">{n.length} planned</span>{n.slice(0, 4).map((e) => <i key={e.key} className={e.done ? 'on' : undefined} />)}{n.length > 4 && <small>+{n.length - 4}</small>}</span></button></li>); })}</ol>

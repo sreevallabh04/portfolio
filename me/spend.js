@@ -17,7 +17,9 @@ const KINDS = {
   learning: 'learning course udemy coursera kindle workshop conference stationery',
   family: 'family mom mum dad mother father sister brother parents gift donation',
 };
-export const CATEGORIES = [...Object.keys(KINDS), 'other'];
+/** Cash taken out. In a note these words mostly say how something was paid, so they only count when nothing else does. */
+const CASH = new Set(['cash', 'atm', 'withdrawal']);
+export const CATEGORIES = [...Object.keys(KINDS), 'cash', 'other'];
 const stem = (w) => (w.length > 3 ? w.replace(/s$/, '') : w);
 const KNOWN = new Map(Object.entries(KINDS).flatMap(([k, list]) => list.split(' ').map((w) => [stem(w), k])));
 // In a list of things to do these can be a workout, a person or a plan, so they need a bigger number beside them.
@@ -60,16 +62,20 @@ function dayOf(line, d) {
 }
 
 const words = (s) => (s.toLowerCase().replace(/ice cream/g, 'icecream').replace(/fish oil/g, 'fishoil').replace(/pre-? ?workout/g, 'preworkout').replace(/face wash/g, 'facewash').replace(/t-shirt/g, 'tshirt').match(/\p{L}{2,}/gu) ?? []).map(stem);
-const SMALL = new Set('with and the for from some new bill'.split(' '));
+const SMALL = new Set('with and the for from some new bill cash'.split(' '));
 export const categoryOf = (m) => (m.category || '').trim().toLowerCase() || 'other';
+const kept = new WeakMap();
+/** The words in the note of an earlier expense, and those in the name of who was paid. Every letter that is typed asks for them again, so they're kept. */
+const wordsOf = (m) => kept.get(m) ?? kept.set(m, [m.note, m.merchant].map((s) => new Set(words(s ?? '')))).get(m);
 
-/** A category said outright, then what the owner chose before for the same words, then the word list. */
+/** A category said outright, then what the owner chose before for the same words or shop, then the word list. */
 export function guess(note, past = []) {
-  const all = words(note), names = [...new Set([...past.filter((m) => m.kind === 'spend').map(categoryOf), ...CATEGORIES])].filter((c) => c !== 'other'), low = ` ${note.toLowerCase()} `;
+  const all = words(note), names = [...new Set([...past.filter((m) => m.kind === 'spend').map(categoryOf), ...CATEGORIES])].filter((c) => c !== 'other' && c !== 'cash'), low = ` ${note.toLowerCase()} `;
   const said = names.find((c) => (c.includes(' ') ? low.includes(` ${c} `) : all.includes(stem(c)))); if (said) return said;
-  const key = all.filter((w) => w.length > 2 && !SMALL.has(w)); let top = 0, from = null;
-  for (const m of past) { if (m.kind !== 'spend' || categoryOf(m) === 'other') continue; const has = new Set(words(m.note ?? '')), n = key.filter((w) => has.has(w)).length; if (n > top) { top = n; from = m; } }
-  return from ? categoryOf(from) : KNOWN.get(all.find((w) => KNOWN.has(w))) ?? 'other';
+  // Who was paid only counts when no other word is clearer: "chai with Asha" isn't rent because the rent goes to Asha.
+  const key = all.filter((w) => w.length > 2 && !SMALL.has(w)), clear = all.some((w) => KNOWN.has(w)); let top = 0, from = null;
+  for (const m of past) { if (m.kind !== 'spend' || categoryOf(m) === 'other') continue; const [noted, name] = wordsOf(m), n = key.filter((w) => noted.has(w) || (name.has(w) && (!clear || KNOWN.has(w)))).length; if (n > top) { top = n; from = m; } }
+  return from ? categoryOf(from) : KNOWN.get(all.find((w) => KNOWN.has(w))) ?? (all.some((w) => CASH.has(w)) ? 'cash' : 'other');
 }
 
 const LITTLE = 10;
@@ -158,7 +164,9 @@ export function why(line, d) {
   return 'Add the amount and what it was for, like 250 lunch.';
 }
 
-export const rupees = (n) => { const v = Math.round(Number(n) * 100) / 100; return `₹${v.toLocaleString('en-IN', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`; };
+// Making one of these takes far longer than using it, and a long list needs one on every line, so they're made once.
+const [WHOLE, PAISE] = [0, 2].map((n) => new Intl.NumberFormat('en-IN', { minimumFractionDigits: n, maximumFractionDigits: 2 }));
+export const rupees = (n) => { const v = Math.round(Number(n) * 100) / 100; return `₹${(v % 1 ? PAISE : WHOLE).format(v)}`; };
 export const about = (n) => rupees(Math.round(Number(n)));
 /** ₹950, ₹9.4k, ₹12k, ₹1.2L, ₹1Cr: for the top of a narrow bar. */
 export const short = (n) => (n < 999.5 ? about(n) : n < 9950 ? `₹${Math.round(n / 100) / 10}k` : n < 99500 ? `₹${Math.round(n / 1000)}k` : n < 9950000 ? `₹${Math.round(n / 1e4) / 10}L` : `₹${(Math.round(n / 1e6) / 10).toLocaleString('en-IN')}Cr`);
@@ -177,9 +185,49 @@ export function monthOf(money, budgets, month, d) {
 }
 export const lastMonths = (money, month, n = 6) => Array.from({ length: n }, (_, i) => monthBefore(month, n - 1 - i)).map((x) => { const rows = money.filter((m) => m.day.startsWith(x)), of = (k) => total(rows.filter((m) => m.kind === k)); return { month: x, spent: of('spend'), saved: of('save'), earned: of('income') }; });
 
+/** Newest first. What came from email knows the moment it was paid, the rest only when it was written down. */
+export const latest = (a, b) => b.day.localeCompare(a.day) || (b.at ?? b.created_at ?? '').localeCompare(a.at ?? a.created_at ?? '') || a.id.localeCompare(b.id);
+/** A payment from email that has no category yet. In the sums it counts as other. */
+export const unsorted = (m) => m.kind === 'spend' && Boolean(m.source) && !(m.category ?? '').trim();
+/** How an amount that was typed goes with one that was paid: 3 the same, 2 only the paise left out, 1 the round number next to it, like 350 for 349, 0 another one. */
+const rounded = (typed, was) => { const a = Math.round(typed * 100), b = Math.round(was * 100), off = Math.abs(a - b); return !off ? 3 : a % 100 === 0 && b % 100 !== 0 && off < 100 ? 2 : a % 1000 === 0 && off <= 100 ? 1 : 0; };
+const fromMail = (m) => m.kind === 'spend' && m.source && !(m.note ?? '').trim();
+/** For each expense in a line, the payment of that amount and day that came from email, if nothing is noted on it yet. Two expenses never get the same one. */
+export function already(list, money) {
+  const free = money.filter(fromMail), got = list.map(() => null);
+  const named = (x, m) => { const said = words(x.note); return words(m.merchant ?? '').some((w) => said.includes(w)); }, alike = (x, m) => !unsorted(m) && categoryOf(m) === x.category;
+  // The amount itself decides first. Among those, what names the shop goes first, then what has the same category, then the rest. A round number needs a reason to be another one.
+  for (const how of [3, 2, 1]) {
+    for (const fits of [named, alike, (x, m) => how > 1 || (unsorted(m) && x.category !== 'other')]) {
+      list.forEach((x, i) => { const k = got[i] ? -1 : free.findIndex((m) => m.day === x.day && rounded(x.amount, m.amount) === how && fits(x, m)); if (k >= 0) [got[i]] = free.splice(k, 1); });
+    }
+  }
+  return got;
+}
+/** The payment of the day before that this may be: last night's dinner, written down in the morning. */
+export const lastNight = (x, money) => money.find((m) => fromMail(m) && m.day === shift(x.day, -1) && rounded(x.amount, m.amount) === 3) ?? null;
+/** What a typed expense adds to the payment that is here already: its words, and a category if it has none yet. A category goes to the whole shop, so one only guessed from a note never replaces its own. */
+export function adds(x, m, picked) {
+  const same = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' '), note = same(x.note) === same(m.merchant) ? '' : x.note, category = picked ?? (x.category === 'other' || (x.note && !unsorted(m)) ? '' : x.category);
+  return { ...(note && { note }), ...(category && category !== m.category && { category }) };
+}
+/**
+ * The same where nobody is asked first, in the box on Today. What is sorted keeps its category. A lone word like "food" is the note as well: with a note, the database
+ * takes a payment to a person for that one lunch, and doesn't put everything they ever get under food.
+ */
+export function quietly(x, m) {
+  const { note, category } = adds(x, m), word = note || (category && !x.note ? category[0].toUpperCase() + category.slice(1) : '');
+  return { ...(word && { note: word }), ...(category && unsorted(m) && { category }) };
+}
+/** "just now", "3 minutes ago", "2 hours ago" or "4 days ago". */
+export function ago(ms) {
+  const min = Math.floor(ms / 60000), [n, unit] = min < 60 ? [min, 'minute'] : min < 2880 ? [Math.floor(min / 60), 'hour'] : [Math.floor(min / 1440), 'day'];
+  return n < 1 ? 'just now' : `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+}
+
 /** For Excel or Sheets. A cell that starts like a formula gets an apostrophe, so opening the file can't run anything. */
 export function csv(rows) {
   const cell = (v) => { const s = String(v ?? ''), safe = /^\s*[=+\-@]|^[\t\r]/.test(s) ? `'${s}` : s; return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
-  const KIND = { spend: 'Spent', save: 'Saved', income: 'Earned' };
-  return `\uFEFF${[['Day', 'Type', 'Category', 'Note', 'Rupees'], ...[...rows].sort((a, b) => a.day.localeCompare(b.day)).map((m) => [m.day, KIND[m.kind], m.category, m.note, Number(m.amount)])].map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
+  const KIND = { spend: 'Spent', save: 'Saved', income: 'Received' };
+  return `\uFEFF${[['Day', 'Type', 'Category', 'Note', 'Rupees', 'Shop or person', 'From email'], ...[...rows].sort((a, b) => a.day.localeCompare(b.day)).map((m) => [m.day, KIND[m.kind], m.category, m.note, Number(m.amount), m.merchant, m.source ? 'Yes' : ''])].map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
 }

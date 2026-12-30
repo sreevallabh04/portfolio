@@ -19,10 +19,16 @@ const ZONE = 'Asia/Kolkata';
 export const dayAt = (at) => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format(new Date(at));
 export const today = () => dayAt(Date.now());
 export { shift };
-export const nowIs = () => new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(new Date());
-export const pretty = (day, o = { day: 'numeric', month: 'short' }) => new Date(day.slice(0, 10)).toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' });
+/** The time in India at a moment, like 14:05. */
+export const timeAt = (at) => new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(new Date(at));
+export const nowIs = () => timeAt(Date.now());
+const ways = new Map();
+/** Making one of these takes far longer than using it, and a long list needs one on every line, so each is made once. */
+const way = (o) => { const k = JSON.stringify(o); return ways.get(k) ?? ways.set(k, new Intl.DateTimeFormat('en-GB', { ...o, timeZone: 'UTC' })).get(k); };
+export const pretty = (day, o = { day: 'numeric', month: 'short' }) => { const at = new Date(day.slice(0, 10)); return Number.isNaN(at.getTime()) ? String(at) : way(o).format(at); };
 
-export const plain = (message) => (/failed to fetch|networkerror|load failed/i.test(message) ? 'No connection right now.' : message);
+/** Something in the way can answer with a page of its own instead of an error. */
+export const plain = (message) => (/failed to fetch|networkerror|load failed|^\s*</i.test(message) ? 'No connection right now.' : message);
 const ok = ({ data, error }) => {
   if (error) throw new Error(plain(error.message));
   return data;
@@ -34,6 +40,11 @@ export const addAll = async (table, rows) => ok(await db.from(table).insert(rows
 export const put = async (table, row, onConflict) => ok(await db.from(table).upsert(row, { onConflict }));
 export const edit = async (table, id, row) => ok(await db.from(table).update(row).eq('id', id));
 export const remove = async (table, id) => ok(await db.from(table).delete().eq('id', id));
+/** Takes out again what was just typed in. An expense that an email has joined by now is that email's payment as well, so it stays. */
+export const unadd = async (table, ids) => {
+  const mine = db.from(table).delete().in('id', ids), gone = ok(await (table === 'money' ? mine.eq('source', '') : mine).select('id'));
+  if (table === 'money' && gone.length < ids.length && ok(await db.from(table).select('id').in('id', ids)).length) throw new Error('your email has that payment too now, so it stays. If it isn’t yours, delete it in the list.');
+};
 /** One row as it is right now, or null. */
 export const one = async (table, match) => ok(await db.from(table).select('*').match(match).limit(1))[0] ?? null;
 /** Writes a page only if its text is still the one that was read. False means someone else was quicker. */
@@ -51,6 +62,27 @@ const whole = async (make) => {
 /** The latest changes that still stand, newest first. */
 const changes = (n, gone) => { const q = db.from('changes').select('id,at,actor,tbl,op,after,before').eq('undone', false); return (gone ? q.eq('op', 'delete') : q).order('id', { ascending: false }).limit(n); };
 export const history = async (n, gone) => ok(await changes(n, gone));
+/**
+ * Takes back the save that gave a row these values, and what the database changed by itself along with it: all of that carries the same moment.
+ * The row itself comes last, so a try that breaks off halfway can be repeated.
+ */
+export const takeBack = async (tbl, id, now) => {
+  const undo = (c) => rpc('undo_change', { change: c.id });
+  for (const n of [20, 100, 1000]) {
+    const list = await history(n), mine = list.find((c) => c.tbl === tbl && (c.after ?? c.before).id === id && c.actor !== 'email'); // what an email has added since stays
+    if (list.length === n && (!mine || list.at(-1).at === mine.at)) continue; // part of it may be further back
+    if (mine?.op !== 'update' || Object.entries(now).some(([k, v]) => mine.after[k] !== v) || Object.entries(now).every(([k, v]) => mine.before[k] === v)) break; // a newer save, or one of something else
+    await Promise.all(list.filter((x) => x.at === mine.at && x.actor === mine.actor && x !== mine).map(undo));
+    const r = await undo(mine); if (r !== 'undone') throw new Error(r);
+    return;
+  }
+  throw new Error('it was changed again since then. Undo that first, in Setup.');
+};
+
+const missing = (r) => ['PGRST205', '42P01'].includes(r.error?.code);
+const linked = () => db.from('devices').select('id,name,scope,created_at,last_used,revoked').order('created_at');
+/** What may use the hub besides this page, and when it last did. Small, so an open page can ask often. */
+export const devices = async () => ok(await linked());
 
 export const load = async () => {
   const d = today();
@@ -72,13 +104,13 @@ export const load = async () => {
     targets: db.from('targets').select('*'),
     plan: db.from('gym_plan').select('at,note,days'),
     asked: db.from('plan_changes').select('*').order('made'),
-    devices: db.from('devices').select('id,name,scope,created_at,last_used,revoked').order('created_at'),
+    devices: linked(),
     changes: changes(30),
   };
   // These are newer than the rest, so the page also opens while the database doesn't have them yet.
-  const late = (k, r) => (['plan', 'asked', 'budgets', 'studies', 'pages'].includes(k) && ['PGRST205', '42P01'].includes(r.error?.code) ? [] : ok(r));
+  const late = (k, r) => (['plan', 'asked', 'budgets', 'studies', 'pages'].includes(k) && missing(r) ? [] : ok(r));
   const got = Object.fromEntries(await Promise.all(Object.entries(q).map(async ([k, v]) => [k, late(k, await v)])));
-  got.targets = Object.fromEntries(got.targets.map((t) => [t.key, Number(t.value)]));
+  got.targets = Object.fromEntries(got.targets.map((t) => [t.key, Number(t.value)])); got.at = Date.now(); // so that it's known how old a time in it was
   return got;
 };
 
@@ -88,11 +120,12 @@ export const newest = async () => ok(await db.from('changes').select('id').eq('u
 /** Everything, page by page, for a backup file. */
 export const everything = async () => {
   const out = { saved: new Date().toISOString() };
-  for (const t of ['workouts', 'foods', 'meals', 'measures', 'habits', 'goals', 'items', 'money', 'budgets', 'studies', 'pages', 'people', 'targets', 'plan_changes', 'coach', 'coach_notes']) {
+  for (const t of ['workouts', 'foods', 'meals', 'measures', 'habits', 'goals', 'items', 'money', 'merchants', 'budgets', 'studies', 'pages', 'people', 'targets', 'plan_changes', 'coach', 'coach_notes']) {
     out[t] = [];
     for (let from = 0; ; from += 1000) {
-      const page = ok(await db.from(t).select('*').order(t === 'coach_notes' ? 'workout' : 'id').range(from, from + 999));
-      out[t].push(...page);
+      const r = await db.from(t).select('*').order(t === 'coach_notes' ? 'workout' : 'id').range(from, from + 999);
+      if (t === 'merchants' && missing(r)) break; // the newest table, which the database may not have yet
+      const page = ok(r); out[t].push(...page);
       if (page.length < 1000) break;
     }
   }

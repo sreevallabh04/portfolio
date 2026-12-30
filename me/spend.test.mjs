@@ -1,7 +1,7 @@
 // node --test me/spend.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { csv, guess, incoming, lastMonths, monthBefore, monthOf, rupees, short, spends, spent, why } from './spend.js';
+import { CATEGORIES, adds, ago, already, csv, guess, incoming, lastMonths, lastNight, latest, monthBefore, monthOf, quietly, rupees, short, spends, spent, unsorted, why } from './spend.js';
 
 const d = '2026-12-29'; // a Tuesday
 const is = (line, amount, category, note, day = d, past = []) => assert.deepEqual(spent(line, d, past), { kind: 'spend', amount, category, note, day }, line);
@@ -57,6 +57,25 @@ test('the category comes from the owner first', () => {
   assert.equal(guess('Swiggy', past), 'eating out'); assert.equal(guess('Bruno vet', past), 'pets'); assert.equal(guess('pets toy', past), 'pets'); assert.equal(guess('Netflix', past), 'fun'); assert.equal(guess('Zomato', past), 'food');
   assert.equal(guess('Swiggy groceries', past), 'groceries'); assert.equal(guess('Something'), 'other'); assert.equal(guess('constructor'), 'other'); assert.equal(guess('ice cream'), 'food'); assert.equal(guess('Eating out with Asha', past), 'eating out');
   is('Bruno 400', 400, 'pets', 'Bruno', d, [{ kind: 'spend', category: 'pets', note: 'Bruno' }]); no('Bruno 400');
+});
+test('a shop that is known from email', () => {
+  const past = [{ kind: 'spend', category: 'gifts', note: '', merchant: 'Rahul S' }, { kind: 'spend', category: '', note: '', merchant: 'Corner Store' }, { kind: 'spend', category: 'pets', note: 'Vet', merchant: 'Neha Clinic' }, { kind: 'spend', category: 'eating out', note: 'Zomato', merchant: null }];
+  assert.equal(guess('Rahul', past), 'gifts'); assert.equal(guess('Neha', past), 'pets'); assert.equal(guess('vet', past), 'pets'); assert.equal(guess('Corner', past), 'other'); assert.equal(guess('Zomato', past), 'eating out'); assert.equal(guess('Rahul groceries', past), 'groceries');
+  // What it was for says more than who was paid some other time, unless that is a shop from the list.
+  past.push({ kind: 'spend', category: 'rent', note: '', merchant: 'Asha K' }, { kind: 'spend', category: 'work', note: '', merchant: 'Uber' });
+  assert.deepEqual(['Asha', 'Chai with Asha', 'Dinner with Rahul', 'Movie with Rahul', 'Uber', 'Uber home with Asha', 'Cab with Asha'].map((s) => guess(s, past)), ['rent', 'food', 'food', 'fun', 'work', 'work', 'travel']);
+});
+test('a changed expense counts with its new words', () => {
+  const was = { id: 1, kind: 'spend', category: 'pets', note: 'Bruno', merchant: '' }, now = { ...was, note: 'Vet' };
+  assert.deepEqual([guess('Bruno', [was]), guess('Vet', [was]), guess('Bruno', [now]), guess('Vet', [now]), guess('Bruno', [was])], ['pets', 'other', 'other', 'pets', 'pets']);
+});
+test('learning and cash', () => {
+  assert.ok(CATEGORIES.includes('learning') && CATEGORIES.includes('cash') && CATEGORIES.at(-1) === 'other');
+  const at = (s, past = []) => { const x = spent(s, d, past, true); return [x.amount, x.category]; };
+  assert.deepEqual(at('python course 999'), [999, 'learning']); assert.deepEqual(at('atm 2000'), [2000, 'cash']); assert.deepEqual(at('2000 cash withdrawal'), [2000, 'cash']);
+  // It mostly says how something was paid, so anything else in the line counts first.
+  assert.deepEqual(at('paid 300 cash for lunch'), [300, 'food']); assert.deepEqual(at('cash for auto 60'), [60, 'travel']); assert.deepEqual(at('300 cash to Rahul', [{ kind: 'spend', category: 'gifts', note: '', merchant: 'Rahul S' }]), [300, 'gifts']); assert.deepEqual(at('300 lunch', [{ kind: 'spend', category: 'cash', note: 'Cash for something' }]), [300, 'food']);
+  no('atm 2000', 'cash 500', 'need cash 2000', 'cash for Sam 500'); // on Today these are still tasks
 });
 test('several in one line', () => {
   const at = (s, sure) => spends(s, d, [], sure).map((x) => [x.amount, x.note || x.category, x.day]);
@@ -114,11 +133,59 @@ test('months across a year', () => {
   assert.deepEqual(lastMonths([{ day: '2026-11-05', kind: 'spend', amount: 5 }], '2027-01', 3), [{ month: '2026-11', spent: 5, saved: 0, earned: 0 }, { month: '2026-12', spent: 0, saved: 0, earned: 0 }, { month: '2027-01', spent: 0, saved: 0, earned: 0 }]);
   assert.equal(monthOf([], [{ category: '', amount: 2900 }], '2028-02', '2028-02-29').days, 1);
 });
+test('a payment that waits for a category', () => {
+  const m = (more) => ({ kind: 'spend', category: '', source: 'bank', ...more });
+  assert.deepEqual([m(), m({ category: ' ' }), m({ category: null, source: 'shop' })].map(unsorted), [true, true, true]);
+  // Typed by hand, sorted, money that came in, and rows from before payments came from email.
+  assert.deepEqual([m({ source: '' }), m({ category: 'food' }), m({ kind: 'income' }), { kind: 'spend', category: '' }, m({ source: null })].map(unsorted), [false, false, false, false, false]);
+  assert.deepEqual(monthOf([{ day: d, amount: 300, kind: 'spend', category: '', source: 'bank', merchant: 'Rahul S' }], [], '2026-12', d).cats.map((c) => [c.name, c.amount]), [['other', 300]]);
+});
+test('newest first', () => {
+  const m = (id, day, at, created_at) => ({ id, day, at, created_at });
+  const list = [m('a', '2026-12-28', '2026-12-28T18:00:00Z', '2026-12-29T09:00:00Z'), m('b', d, '2026-12-29T04:00:00Z', '2026-12-29T04:05:00Z'), m('c', d, null, '2026-12-29T08:00:00Z'), m('d', d, '2026-12-29T09:00:00Z', '2026-12-29T09:01:00Z'), m('f', '2026-12-01'), m('e', '2026-12-01')];
+  assert.equal([...list].sort(latest).map((x) => x.id).join(''), 'dcbaef'); assert.equal([...list].reverse().sort(latest).map((x) => x.id).join(''), 'dcbaef');
+});
+test('what is typed may be here already from email', () => {
+  const m = (id, merchant, amount, more) => ({ id, day: d, kind: 'spend', amount, category: '', note: '', merchant, source: 'bank', ...more }), at = (line, money) => already(spends(line, d, money, true), money).map((x) => x?.id ?? null);
+  assert.deepEqual(at('250 dinner with Asha', [m(1, 'Swiggy', '250.00')]), [1]); assert.deepEqual(at('99.50 tea', [m(1, 'Chai Point', '99.50')]), [1]); assert.deepEqual(at('250', [m(1, '', 250)]), [1]);
+  // Another amount or day, a note on it already, money received, typed by hand, and rows from before.
+  assert.deepEqual(at('251 dinner', [m(1, 'Swiggy', 250)]), [null]); assert.deepEqual(at('250 dinner yesterday', [m(1, 'Swiggy', 250)]), [null]); assert.deepEqual(at('250 dinner', [m(1, 'Swiggy', 250, { note: 'With Asha' }), m(2, 'Swiggy', 250, { kind: 'income' }), m(3, '', 250, { source: '' }), { id: 4, day: d, kind: 'spend', amount: 250, category: '', note: '' }]), [null]);
+  assert.deepEqual(at('250 dinner', [{ id: 5, day: d, kind: 'spend', amount: 250, source: 'shop' }]), [5]);
+  // Each one is offered once. The shop's name decides first, then the category, whatever the order.
+  const two = [m(1, 'Metro', 30, { category: 'travel' }), m(2, 'Meadow Bakery', 30, { category: 'food' })];
+  for (const money of [two, [...two].reverse()]) { assert.deepEqual(at('30 something, 30 metro', money), [2, 1]); assert.deepEqual(at('30 auto, 30 tea', money), [1, 2]); assert.deepEqual(at('30 tea, 30 bakery', money), [1, 2]); }
+  assert.deepEqual(at('30 bun, 30 tea, 30 juice', two).filter(Boolean).sort(), [1, 2]);
+});
+test('an amount said in round numbers is the payment it means', () => {
+  const m = (id, merchant, amount, category = '', more) => ({ id, day: d, kind: 'spend', amount, category, note: '', merchant, source: 'bank', ...more }), at = (line, money) => already(spends(line, d, money, true), money).map((x) => x?.id ?? null);
+  assert.deepEqual(at('707 airtel', [m(1, 'Airtel', '706.82', 'bills')]), [1]); assert.deepEqual(at('350 swiggy', [m(1, 'Swiggy', 349, 'food')]), [1]); assert.deepEqual(at('350 lunch', [m(1, 'Nagaraj Tea Stall', 349)]), [1]);
+  // A round number needs more than being near, any other number has to be right, and the exact amount goes first.
+  assert.deepEqual(at('350', [m(1, 'Nagaraj Tea Stall', 349)]), [null]); assert.deepEqual(at('350 auto', [m(1, 'Swiggy', 349, 'food')]), [null]); assert.deepEqual(at('352 swiggy', [m(1, 'Swiggy', 351, 'food')]), [null]); assert.deepEqual(at('360 swiggy', [m(1, 'Swiggy', 349, 'food')]), [null]);
+  for (const l of [[m(1, 'Swiggy', 349, 'food'), m(2, 'Truffles', 350, 'food')], [m(2, 'Truffles', 350, 'food'), m(1, 'Swiggy', 349, 'food')]]) assert.deepEqual(at('350 swiggy', l), [2]);
+});
+test('last night’s dinner, written down in the morning', () => {
+  const m = (id, amount, more) => ({ id, day: '2026-12-28', kind: 'spend', amount, category: 'food', note: '', merchant: 'Truffles', source: 'bank', ...more }), was = (line, money) => lastNight(spends(line, d, money, true)[0], money)?.id ?? null;
+  assert.equal(was('460 dinner', [m(1, 460)]), 1); assert.equal(was('460 dinner', [m(1, 459)]), null); assert.equal(was('460 dinner', [m(1, 460, { note: 'With Asha' })]), null); assert.equal(was('460 dinner', [m(1, 460, { source: '' })]), null); assert.equal(was('460 dinner', [m(1, 460, { day: '2026-12-27' })]), null);
+});
+test('one lunch with a friend is about that payment', () => {
+  const m = (merchant, category = '', note = '') => ({ merchant, category, note, kind: 'spend', source: 'bank' }), x = (line) => spends(line, d, [], true)[0], today = (line, to) => quietly(x(line), to);
+  assert.deepEqual(today('450 lunch', m('Ravi Kumar')), { note: 'Lunch', category: 'food' }); assert.deepEqual(today('450 food', m('Ravi Kumar')), { note: 'Food', category: 'food' }); assert.deepEqual(today('450', m('Ravi Kumar')), {}); assert.deepEqual(today('450 swiggy', m('Swiggy')), { category: 'food' });
+  // What is sorted keeps its category there. On the Money page the button says what will happen, so there it can change.
+  assert.deepEqual(today('250 groceries', m('Swiggy', 'food')), { note: 'Groceries' }); assert.deepEqual(today('250 milk', m('Swiggy', 'food')), { note: 'Milk' }); assert.deepEqual(today('450 food', m('Swiggy', 'food')), {});
+  assert.deepEqual(adds(x('250 groceries'), m('Swiggy', 'food')), { category: 'groceries' }); assert.deepEqual(adds(x('450 food'), m('Ravi Kumar'), 'fun'), { category: 'fun' });
+});
+test('how long ago', () => {
+  const min = 60000; assert.deepEqual([-5 * min, 0, 59999, min, 59.9 * min, 60 * min, 47.9 * 60 * min, 48 * 60 * min, 9 * 1440 * min].map(ago), ['just now', 'just now', 'just now', '1 minute ago', '59 minutes ago', '1 hour ago', '47 hours ago', '2 days ago', '9 days ago']);
+});
 test('rupees for people', () => {
   assert.deepEqual([rupees(1240), rupees(99.5), rupees('120000.00'), rupees(0)], ['₹1,240', '₹99.50', '₹1,20,000', '₹0']);
   assert.deepEqual([short(950), short(999.7), short(9440), short(12440), short(99960), short(1240000), short(9999999), short(23400000)], ['₹950', '₹1k', '₹9.4k', '₹12k', '₹1L', '₹12.4L', '₹1Cr', '₹2.3Cr']);
 });
 test('a spreadsheet can’t be made to run anything', () => {
   const t = csv([{ day: '2026-12-29', kind: 'spend', category: '=1+1', note: '@SUM(A1), "x"', amount: '250.50' }, { day: '2026-12-01', kind: 'income', category: '', note: ' +91 98', amount: 5 }, { day: '2026-12-02', kind: 'save', category: '-x', note: 'two\nlines', amount: 7 }]);
-  assert.equal(t, '\uFEFFDay,Type,Category,Note,Rupees\r\n2026-12-01,Earned,,\' +91 98,5\r\n2026-12-02,Saved,\'-x,"two\nlines",7\r\n2026-12-29,Spent,\'=1+1,"\'@SUM(A1), ""x""",250.5\r\n');
+  assert.equal(t, '\uFEFFDay,Type,Category,Note,Rupees,Shop or person,From email\r\n2026-12-01,Received,,\' +91 98,5,,\r\n2026-12-02,Saved,\'-x,"two\nlines",7,,\r\n2026-12-29,Spent,\'=1+1,"\'@SUM(A1), ""x""",250.5,,\r\n');
+  // A shop picks its own name, so that is not to be trusted either.
+  const shop = (merchant, source = 'bank') => csv([{ day: d, kind: 'spend', category: 'food', note: '', amount: 5, merchant, source }]).split('\r\n').slice(1, -1).join('|');
+  assert.deepEqual(['=HYPERLINK("http://x.test","Pay")', '+1', '-1', '@cmd', '\t=1', ' =1', 'Tea, "Sons" & Co', 'Chai Point'].map((x) => shop(x).split(',5,')[1]), ['"\'=HYPERLINK(""http://x.test"",""Pay"")",Yes', '\'+1,Yes', '\'-1,Yes', '\'@cmd,Yes', '\'\t=1,Yes', '\' =1,Yes', '"Tea, ""Sons"" & Co",Yes', 'Chai Point,Yes']);
+  assert.equal(shop('', ''), `${d},Spent,food,,5,,`);
 });
