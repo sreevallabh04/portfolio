@@ -23,6 +23,8 @@ const runs = (h) => h.workouts.map((w) => { const s = sets(w).filter((x) => x.km
 const measured = (kind, by = 1) => (h) => h.measures.filter((m) => m.kind === kind).map((m) => [m.day, Number(m.value) * by]), eaten = (k) => (h) => h.foods.map((f) => [f.day, Number(f[k] ?? 0)]);
 /** Every lift with a weight, and how often it was done. */
 const lifts = (h) => { const n = new Map(); for (const w of h.workouts) for (const e of w.exercises) { const k = (e.sets ?? []).filter((s) => oneRm(s)).length; if (k) n.set(e.name, (n.get(e.name) ?? 0) + k); } return n; };
+/** Cash taken out isn't spent yet: it only moved into a pocket. The Money page and the spending tool say the same. */
+const under = (m) => (m.category || "").trim().toLowerCase() || "other", paid = (m) => m.kind === "spend" && under(m) !== "cash";
 
 /**
  * What can be drawn over time. one: how several entries of one day come together. all: how the days of a week or a month do.
@@ -42,7 +44,7 @@ export const METRICS = {
   protein: { name: "Protein", unit: "g", digits: 0, of: eaten("protein"), one: "sum", all: "avg", bars: true, kind: "goal", goal: "protein", food: true, told: (n) => `You ate ${say(n, 0)} g of protein a day`, re: /\bprotein\b/, how: "text Jarvis what you eat" },
   carbs: { name: "Carbs", unit: "g", digits: 0, of: eaten("carbs"), one: "sum", all: "avg", bars: true, kind: "goal", food: true, told: (n) => `You ate ${say(n, 0)} g of carbs a day`, re: /\bcarb(?:s|ohydrates?)?\b/, how: "text Jarvis what you eat" },
   fat: { name: "Fat eaten", unit: "g", digits: 0, of: eaten("fat"), one: "sum", all: "avg", bars: true, kind: "goal", food: true, told: (n) => `You ate ${say(n, 0)} g of fat a day`, re: /\bfats?\b(?! loss)/, how: "text Jarvis what you eat" },
-  spending: { name: "Money spent", unit: "₹", digits: 0, private: "money", of: (h) => h.money.filter((m) => m.kind === "spend").map((m) => [m.day, Number(m.amount)]), one: "sum", all: "sum", zero: true, bars: true, kind: "total", told: (n) => `You spent ₹${say(n, 0)}`, re: /\b(?:spending|spent|spend|expenses?|money|cost)\b/, how: "text Jarvis “spent 250 on lunch”" },
+  spending: { name: "Money spent", unit: "₹", digits: 0, private: "money", of: (h) => h.money.filter(paid).map((m) => [m.day, Number(m.amount)]), one: "sum", all: "sum", zero: true, bars: true, kind: "total", told: (n) => `You spent ₹${say(n, 0)}`, re: /\b(?:spending|spent|spend|expenses?|money|cost)\b/, how: "text Jarvis “spent 250 on lunch”" },
   study: { name: "Time studied", unit: "min", digits: 0, of: (h) => h.studies.map((s) => [s.day, Number(s.minutes)]), one: "sum", all: "sum", zero: true, bars: true, kind: "total", told: (n) => `You studied ${n >= 120 ? `${say(n / 60)} hours` : many(n, "minute")}`, re: /\b(?:stud(?:y|ied|ying|ies)|learn(?:ing|ed|t)?)\b/, how: "text Jarvis “studied 30 minutes of agents”" },
   habits: { name: "Habits done", unit: "", digits: 1, of: (h) => h.habits.map((x) => [x.day, 1]), one: "sum", all: "avg", zero: true, bars: true, kind: "goal", top: 5, told: (n) => `You did ${say(n)} of your 5 habits a day`, re: /\b(?:habits?|streaks?|discipline|routine)\b/, how: "text Jarvis “skin done”" },
   tasks: { name: "Tasks finished", unit: "", digits: 0, of: (h) => h.items.filter((i) => i.area === "task" && i.status === "done" && i.done_at).map((i) => [new Date(Date.parse(i.done_at) + 5.5 * 3600000).toISOString().slice(0, 10), 1]), one: "sum", all: "sum", zero: true, bars: true, kind: "total", told: (n) => `You finished ${many(n, "task")}`, re: /\b(?:tasks?|to-?dos?)\b/, how: "text Jarvis “done with …”" },
@@ -57,7 +59,7 @@ export const LISTS = {
   muscles: { name: "Sets per muscle", unit: "sets", digits: 0, re: /\bmuscles?(?: groups?)?\b/, told: (r) => `${title(r[0].name)} got the most work: ${many(Math.round(r[0].y), "set")}.`, how: "log a workout in Ballast",
     of: (h, within, { worked }) => (worked ? top(Object.entries(worked(h.workouts.filter((w) => within(on(w))).flatMap((w) => w.exercises))).map(([name, y]) => ({ name: name.replace("-", " "), y })), 10) : []) },
   categories: { name: "Spent, by category", unit: "₹", digits: 0, private: "money", re: /\b(?:categor(?:y|ies)|where .*money)\b/, told: (r) => (r[0].name === "other" ? `Most of your money isn’t sorted yet: ₹${say(r[0].y, 0)}.` : `Most of your money went to ${r[0].name}: ₹${say(r[0].y, 0)}.`), how: "text Jarvis “spent 250 on lunch”",
-    of: (h, within) => top(adds(h.money.filter((m) => m.kind === "spend" && within(m.day)).map((m) => [(m.category || "").trim().toLowerCase() || "other", Number(m.amount)]))) },
+    of: (h, within) => top(adds(h.money.filter((m) => paid(m) && within(m.day)).map((m) => [under(m), Number(m.amount)]))) },
   foods: { name: "Where your protein comes from", unit: "g", digits: 0, food: true, re: /\b(?:protein sources?|which foods?|foods|best foods?)\b/, told: (r) => `Most of your protein comes from ${r[0].name}: ${say(r[0].y, 0)} g.`, how: "text Jarvis what you eat",
     of: (h, within) => top(adds(h.foods.filter((f) => within(f.day)).map((f) => [f.name, Number(f.protein ?? 0)]))) },
   records: { name: "Best estimated one-rep max", unit: "kg", digits: 0, re: /\b(?:records?|prs?|pbs?|personal bests?|strongest)\b/, told: (r) => `Your strongest lift is ${r[0].name}: ${say(r[0].y, 0)} kg.`, how: "log a workout in Ballast",
