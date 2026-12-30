@@ -16,8 +16,10 @@ export const usual = (d) => (weekday(d) || (d >= '2027-01-10' && d <= '2027-08-2
 export const monday = (d) => shift(d, -((weekday(d) + 6) % 7));
 export const sum = (list, k) => list.reduce((n, x) => n + Number(x[k]), 0);
 
-// Same rule as Ballast: warm-ups and sets above 20 reps say nothing about a one-rep max.
-const best = (sets) => Math.max(0, ...sets.filter((s) => s.type !== 'warmup' && s.kg > 0 && s.reps >= 1 && s.reps <= 20).map((s) => (s.reps === 1 ? s.kg : s.kg * (1 + s.reps / 30))));
+// Same rules as Ballast, so both show the same numbers: the share of a one-rep max for each number of reps, and warm-ups and sets above 20 reps say nothing about it.
+const SHARE = [1, 0.97, 0.94, 0.92, 0.89, 0.86, 0.83, 0.81, 0.78, 0.75, 0.73, 0.71, 0.7, 0.68, 0.67, 0.65, 0.64, 0.63, 0.61, 0.6];
+export const oneRm = (s) => (s.type !== 'warmup' && s.kg > 0 && s.reps >= 1 && s.reps <= 20 ? s.kg / SHARE[s.reps - 1] : 0);
+export const best = (sets) => Math.max(0, ...sets.map(oneRm));
 export const lifts = (workouts) => {
   const n = {};
   workouts.forEach((w) => w.exercises.forEach((e) => best(e.sets) && (n[e.name] = (n[e.name] || 0) + 1)));
