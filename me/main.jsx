@@ -12,6 +12,7 @@ import { Pages } from './pages';
 import { series, sum } from './stats';
 import { Today } from './today';
 import { Training } from './training';
+import { Visitors } from './visitors';
 import { Week } from './week';
 import './me.css';
 
@@ -37,7 +38,7 @@ function Food({ h, act, d }) {
   );
 }
 
-function Life({ h, act, d }) {
+function Life({ h, act, say, d }) {
   return (
     <>
       <Top title="Life" sub="Birthdays, who to call, and what you promised." />
@@ -47,6 +48,7 @@ function Life({ h, act, d }) {
           {h.people.map((p) => <Row key={p.id} sub={[p.relation, p.birthday && `Birthday ${pretty(p.birthday)}`, p.next_contact && `Contact by ${pretty(p.next_contact)}`, p.note].filter(Boolean).join('. ')} end={p.next_contact && p.next_contact <= d ? <button onClick={() => act(() => edit('people', p.id, { next_contact: shift(d, 30) }), 'Next one in 30 days')}>Done</button> : <X what={p.name} go={() => act(() => remove('people', p.id), 'Deleted. Undo it in Setup.')} />}>{p.name}</Row>)}
           <details><summary>New person</summary><Form fields={[['name', 'Name', 'text', { required: true }], ['relation', 'Who they are'], ['birthday', 'Birthday', 'date'], ['next_contact', 'Get in touch by', 'date'], ['note', 'Note']]} go={(v) => act(() => put('people', v, 'name'), 'Saved')} /></details>
         </Panel>
+        <Visitors say={say} />
       </div>
     </>
   );
