@@ -19,7 +19,7 @@ export const leave = async () => {
 /** Jarvis shows this page on the tablet, and says so in the browser's name. */
 export const TABLET = /\bJarvisTab\//.test(navigator.userAgent);
 /** A page asked for as a still picture, /me/?still=1#pages/its-name: nothing to press and nothing that moves. */
-export const STILL = new URLSearchParams(window.location.search).get('still') === '1';
+export const STILL = new URLSearchParams(globalThis.location?.search).get('still') === '1';
 let opened = 0;
 /**
  * There nobody types the password. The page asks the hub for a one-time pass, and Jarvis catches that request and sends it on with its own key,

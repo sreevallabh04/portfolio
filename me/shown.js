@@ -6,7 +6,7 @@ import { worked } from './muscles.js';
 export const isShown = (p) => Boolean(p?.view && typeof p.view === 'object' && Array.isArray(p.view.show) && p.view.show.length);
 /** Everything on the page, or why it can't be drawn. The dashboard keeps older habits apart, and a page may cover them too. */
 export function shown(view, h, d) {
-  try { const v = clean(view, h); return { ...make(v, { ...h, habits: [...h.habits, ...(h.earlier ?? [])] }, d, { worked }), view: v }; } catch (e) { return { why: e instanceof Unclear ? e.message : 'This page can’t be drawn right now.' }; }
+  try { const v = clean(view, h); return { ...make(v, { ...h, habits: [...h.habits, ...(h.earlier ?? [])] }, d, { worked }), view: v }; } catch (e) { return { why: e instanceof Unclear ? e.message.replace('"lift:', '"') : 'This page can’t be drawn right now.' }; }
 }
 
 /* Words and numbers */
@@ -52,16 +52,18 @@ export function ways(page) {
 /** Round numbers for the axis, about four of them, or three on a low chart. Minutes go by halves and quarters. */
 export function ticks(lo, hi, minutes, n = 3) {
   const raw = (hi - lo || 1) / n, p = 10 ** Math.floor(Math.log10(raw)), step = minutes && raw < 5 ? [0.25, 0.5, 1, 2, 5].find((s) => s >= raw) : [1, 2, 5, 10].map((k) => k * p).find((s) => s >= raw * 0.999), out = [];
-  for (let v = Math.floor(lo / step + 1e-6) * step; ; v += step) { out.push(Math.round(v * 1000) / 1000); if (v >= hi - step / 1e6) return out; }
+  // A value that never changes gets a step on both sides, so its line runs through the middle.
+  const flat = lo === hi ? step : 0, from = Math.floor(lo / step + 1e-6) * step - flat;
+  for (let v = lo >= 0 ? Math.max(0, from) : from; ; v += step) { out.push(Math.round(v * 1000) / 1000); if (v >= hi + flat - step / 1e6) return out; }
 }
 /** The names under a chart: months for a long time, days for a short one, and never closer than they can be read. */
-export function names(points, by, X, letter = 8) {
-  const n = points.length, last = n - 1, long = by === 'week' ? n > 16 : n > 1 && (Date.parse(points[last].x) - Date.parse(points[0].x)) / 86400000 > 75, all = [];
+export function names(points, by, X, letter = 8, bars = false) {
+  const n = points.length, last = n - 1, long = bars && by === 'week' ? n > 16 : n > 1 && (Date.parse(points[last].x) - Date.parse(points[0].x)) / 86400000 > 75, all = [];
   if (by === 'month') points.forEach((p, i) => all.push({ x: X(i), t: month(p.x) }));
   else if (long) points.forEach((p, i) => {
     const m = p.x.slice(0, 7); if (!i || m === points[i - 1].x.slice(0, 7)) return;
     const before = Date.parse(points[i - 1].x), first = Date.parse(`${m}-01`), k = (first - before) / (Date.parse(p.x) - before);
-    all.push({ x: by === 'week' ? X(i) : X(i - 1) + (X(i) - X(i - 1)) * k, t: month(p.x) });
+    all.push({ x: bars ? X(i) : X(i - 1) + (X(i) - X(i - 1)) * k, t: month(p.x) });
   });
   else {
     const wide = X(last) - X(0), fit = Math.max(1, Math.min(n - 1, Math.floor(wide / (letter * 10.5)), 6)), gap = Math.max(1, Math.ceil(last / fit));
@@ -83,9 +85,9 @@ export function plot(c, w, high, letter = 8, named = c.goal !== null) {
   const first = Date.parse(points[0].x), all = Date.parse(points[n - 1].x) - first, X = (i) => r1(bars ? l + slot * (i + 0.5) : n === 1 ? l + wide / 2 : l + ((Date.parse(points[i].x) - first) / all) * wide), Y = (v) => r1(t + (1 - (v - lo) / (hi - lo || 1)) * (high - t - b)), floor = Y(lo);
   const at = points.map((p, i) => ({ x: X(i), y: p.y === null ? null : Y(p.y) })), line = bars ? '' : at.map((q, i) => `${i ? 'L' : 'M'}${q.x},${q.y}`).join('');
   const bar = ({ x, y }) => { const k = Math.min(4, bw / 2, floor - y); return `M${r1(x - bw / 2)},${floor}V${r1(y + k)}q0,${r1(-k)} ${r1(k)},${r1(-k)}h${r1(bw - 2 * k)}q${r1(k)},0 ${r1(k)},${r1(k)}V${floor}Z`; };
-  // Each label sits on the side the line doesn't come from, and stays inside the box.
+  // Each label sits on the side the line doesn't come from, and stays inside the box. Over the last bar it keeps off a higher one before it.
   const says = c.marks.map((m) => {
-    const i = points.findIndex((p) => p.x === m.x), q = at[i], half = (m.say.length * letter) / 2, tx = Math.min(Math.max(q.x, l + half - 4), w - half - 2);
+    const i = points.findIndex((p) => p.x === m.x), q = at[i], half = (m.say.length * letter) / 2, high = bars && i === n - 1 && i > 0 && at[i - 1].y !== null && at[i - 1].y < q.y, tx = Math.min(Math.max(q.x, l + half + 4, high ? at[i - 1].x + bw / 2 + half + 5 : 0), w - half - 2);
     // Over a bar it clears the taller ones beside it, and a thin stem says which bar it's about.
     const top = bars ? Math.min(...at.filter((z) => z.y !== null && Math.abs(z.x - tx) < half + bw / 2).map((z) => z.y)) : q.y;
     return { i, say: m.say, x: q.x, y: q.y, top, up: !under(i) || q.y + down + 2 > floor, tx };
@@ -93,7 +95,7 @@ export function plot(c, w, high, letter = 8, named = c.goal !== null) {
   if (says.length === 2 && says[0].up === says[1].up && Math.abs(says[0].tx - says[1].tx) < ((says[0].say.length + says[1].say.length) / 2) * letter + 6 && Math.abs(says[0].y - says[1].y) < 20) says[1].hide = true;
   // A label never lies on the target line: it steps over it, or under it.
   const mid = c.goal === null ? null : Y(c.goal), clear = (y, up) => Math.max(14, mid === null || Math.abs(y - 5 - mid) > 11 * big ? y : up ? mid - 8 : mid + 18 * big);
-  return { l, r, t, b, w, high, floor, at, line, area: line && `${line}L${at[n - 1].x},${floor}L${at[0].x},${floor}Z`, bars: bars ? at.map((q) => (q.y === null || q.y >= floor ? '' : bar(q))) : [], axis: axis.map((v) => ({ y: Y(v), t: write(v) })), names: names(points, c.by, X, letter).map((q) => ({ t: q.t, x: Math.min(Math.max(q.x, l + (q.t.length * letter) / 2 - 8), w - (q.t.length * letter) / 2) })), goal: mid,
+  return { l, r, t, b, w, high, floor, at, line, area: line && `${line}L${at[n - 1].x},${floor}L${at[0].x},${floor}Z`, bars: bars ? at.map((q) => (q.y === null || q.y >= floor ? '' : bar(q))) : [], axis: axis.filter((_, i) => (floor - t) / (axis.length - 1) > 20 * big || !((axis.length - 1 - i) % 2)).map((v) => ({ y: Y(v), t: write(v) })), names: names(points, c.by, X, letter, bars).map((q) => ({ t: q.t, x: Math.min(Math.max(q.x, l + (q.t.length * letter) / 2 - 8), w - (q.t.length * letter) / 2) })), goal: mid,
     says: says.map((s) => { const ty = Math.round(clear(s.up ? s.top - 13 : s.y + down, s.up)); return { ...s, ty, stem: bars && s.y - ty > 24 ? [s.y - 4, ty + 5] : null }; }) };
 }
 export const nearest = (xs, x) => xs.reduce((k, v, i) => (Math.abs(v - x) < Math.abs(xs[k] - x) ? i : k), 0);

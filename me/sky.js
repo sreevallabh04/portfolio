@@ -56,7 +56,7 @@ function flat() {
     draw: (L, t, room) => {
       const back = g.createLinearGradient(0, 0, 0, H); back.addColorStop(0, '#04070f'); back.addColorStop(1, '#070f16'); g.globalCompositeOperation = 'source-over'; g.fillStyle = back; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
       for (let x = 0; x < W; x++) {
-        const q = (x / W - room[0]) / (room[1] - room[0]), w = between(L, q), foot = H * (1 - room[2] - 0.035 * Math.sin(q * 7 + 1.2)), high = H * (1 - room[2]) * (0.125 + 0.825 * w), ray = 0.72 + 0.16 * Math.sin(q * 61) + 0.12 * Math.sin(q * 143 + 2), a = Math.min(1, (0.08 + 0.85 * w) * ray * (1 - room[3] * (1 - Math.min(1, Math.max(0, (q + 0.1) / 0.65)))));
+        const q = (x / W - room[0]) / (room[1] - room[0]), w = between(L, q), foot = H * (1 - room[2] - 0.035 * Math.sin(q * 7 + 1.2)), high = H * (1 - room[2]) * (0.125 + 0.825 * w), ray = 0.72 + 0.16 * Math.sin(q * 61) + 0.12 * Math.sin(q * 143 + 2), a = Math.min(1, (0.1 + 1.25 * w) * ray * (1 - room[3] * (1 - Math.min(1, Math.max(0, (q + 0.1) / 0.65)))));
         const c = g.createLinearGradient(0, foot, 0, foot - high); c.addColorStop(0, `rgba(94, 226, 184, ${a * 0.8})`); c.addColorStop(0.35, `rgba(48, 150, 150, ${a * 0.45})`); c.addColorStop(1, 'rgba(24, 80, 140, 0)'); g.fillStyle = c; g.fillRect(x, foot - high, 1, high);
       }
       g.globalCompositeOperation = 'source-over'; g.fillStyle = '#04080c'; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 4) g.lineTo(x, H * (1 - room[2] + 0.05 - 0.02 * Math.sin(x / 23) - 0.012 * Math.sin(x / 7))); g.lineTo(W, H); g.fill();

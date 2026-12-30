@@ -271,7 +271,7 @@ const KINDS = {
   tracker: ['Tracker', 'goal', () => '{{progress 0 of 10, Done so far}}\n\n## Next steps\n- [ ] First step\n\n## Log\n| Day | What | Result |\n| --- | --- | --- |\n| | | |\n'],
   empty: ['Empty page', 'page', () => ''],
 };
-const ASKS = ['Make me a page for my Goa trip with a packing list', 'Add sunscreen to my Goa trip page', 'Make a page that tracks my half marathon'];
+const ASKS = ['Show my bench progress against my sleep this month', 'Make me a page for my Goa trip with a packing list', 'Add sunscreen to my Goa trip page', 'Make a page that tracks my half marathon'];
 
 function New({ act, d }) {
   const [title, setTitle] = useState(''), [kind, setKind] = useState('list'), [icon, setIcon] = useState(null), [busy, setBusy] = useState(false);
@@ -295,7 +295,7 @@ function All({ h, act, d }) {
   const [more, setMore] = useState(false);
   return (
     <>
-      <Top title="Pages" sub="Trips, lists, trackers: anything you want to keep in one place."><button className="white" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Close' : 'New page'}</button></Top>
+      <Top title="Pages" sub="Charts, trips, lists, trackers: anything you want to keep in one place."><button className="white" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Close' : 'New page'}</button></Top>
       {more && <New act={act} d={d} />}
       {h.pages.length > 0 && <div className="grid sheets">{inOrder(h.pages).map((p) => <Sheet key={p.id} p={p} h={h} d={d} />)}</div>}
       <Panel title={h.pages.length ? 'Text Jarvis for more' : 'Text Jarvis to make your first page'} kind="lone">{h.pages.length === 0 && <p>Send something like this on WhatsApp and the page shows up here. New page makes one by hand.</p>}<ul className="asks">{ASKS.map((x) => <li key={x} className="bubble mine">{x}</li>)}</ul></Panel>

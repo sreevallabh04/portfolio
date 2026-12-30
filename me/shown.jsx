@@ -1,8 +1,9 @@
 // A page made of charts. `view` on the page says which pieces, view.js works them out from the live data, and this draws them.
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { STILL, edit } from './hub';
+import { summary } from './markdown';
 import { Icon, Panel, useOnce } from './parts';
-import { amount, inOrder, isShown, kept, nearest, plain, plot, point, roll, shown, spark, spot, target, unitOf, ways } from './shown.js';
+import { amount, isShown, kept, nearest, plain, plot, point, roll, shown, spark, spot, target, unitOf, ways } from './shown.js';
 import { light, months, picture, tall } from './sky';
 import { METRICS } from './view.js';
 import './shown.css';
@@ -74,7 +75,7 @@ const Table = ({ c }) => <details><summary>Show as a table</summary><div classNa
 
 const Head = ({ name, sub }) => <header><h2>{name}</h2>{sub && <small>{sub}</small>}</header>;
 const Chart = ({ b, when }) => <><Head name={b.name} sub={[!b.empty && unitOf(b), STILL && !b.empty && b.goal !== null && `dashed line: ${target(b)}`, b.when !== when && b.when].filter(Boolean).join(', ')} />{b.empty ? <p className="blank">{b.empty}</p> : <><Plot c={b} />{!STILL && <Table c={b} />}</>}</>;
-const Facts = ({ b }) => <><Head name={b.name} /><dl className="facts">{b.of.map(([name, value, small]) => <div key={name}><dt>{name}</dt><dd><strong><Count of={value} /></strong><small>{small}</small></dd></div>)}</dl></>;
+const Facts = ({ b }) => <><Head name={b.name} /><dl className={`facts ${b.of.some(([, v]) => v.length > 9) ? 'lengthy' : ''}`}>{b.of.map(([name, value, small]) => <div key={name}><dt>{name}</dt><dd><strong><Count of={value} /></strong><small>{small}</small></dd></div>)}</dl></>;
 /** Bars that lie down, for things and not for days. The longest one is what the page is about. */
 const Bars = ({ of, c }) => { const top = Math.max(...of.map((x) => x.y)); return <ul className="lying">{of.map((x, i) => <li key={x.name} className={i ? undefined : 'mark'}><span>{upper(x.name)}</span><i><b style={{ width: `${Math.max(1, (x.y / top) * 100)}%`, '--n': i / of.length }} /></i><strong><Count of={amount(x.y, c)} /></strong></li>)}</ul>; };
 const Rank = ({ b }) => <><Head name={b.name} sub={b.empty ? '' : b.when} />{b.empty ? <p className="blank">{b.empty}</p> : <Bars of={b.of} c={b} />}</>;
@@ -88,8 +89,8 @@ function Light({ weeks, words, line, on }) {
   const host = useRef(null), sky = useRef(null), [still, setStill] = useState(''), L = useMemo(() => tall(weeks), [weeks]), key = L.join(' ');
   // Weeks begin and end where the text does. On a narrow page the light stands above the words, on a wide one behind them.
   const room = () => {
-    const a = host.current.getBoundingClientRect(), b = line.current.getBoundingClientRect(), c = words.current.getBoundingClientRect(), narrow = a.width < 1000;
-    return [(b.left - a.left) / a.width, (b.right - a.left) / a.width, narrow ? Math.min(0.56, Math.max(0.24, (a.bottom - c.top - 40) / a.height)) : 0.21, narrow ? 0.12 : 0.45];
+    const a = host.current.getBoundingClientRect(), b = line.current.getBoundingClientRect(), c = words.current.firstElementChild.getBoundingClientRect(), narrow = a.width < 1000;
+    return [(b.left - a.left) / a.width, (b.right - a.left) / a.width, narrow ? Math.min(0.74, Math.max(0.24, (a.bottom - c.top + 24) / a.height)) : 0.21, narrow ? 0.12 : 0.45];
   };
   useEffect(() => { if (STILL) return undefined; sky.current = light(host.current, room); return () => { sky.current.end(); sky.current = null; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -162,11 +163,10 @@ function useStill(root, page) {
 
 /* On other pages */
 const Spark = ({ of }) => { const at = of.map(([x, y]) => [2 + x * 116, 30 - y * 26]), end = at.at(-1); return <svg className="spark" viewBox="0 0 126 34" aria-hidden="true"><polyline points={at.map((q) => q.join()).join(' ')} /><circle cx={end[0]} cy={end[1]} r="3.5" /></svg>; };
-function Glance({ p, h, d }) {
-  const page = useShown(p.view, h, d), line = spark(page);
-  return <a className="panel card glance" href={`#pages/${p.slug}`}><div><strong>{p.title}</strong><p>{page.say ?? page.why}</p></div>{line && <Spark of={line} />}</a>;
-}
+const Card = ({ p, say, line }) => <a className="panel card glance" href={`#pages/${p.slug}`}><div><strong>{p.title}</strong><p>{say}</p></div>{line && <Spark of={line} />}</a>;
+const Glance = ({ p, h, d }) => { const page = useShown(p.view, h, d); return <Card p={p} say={kept(page.say ?? page.why)} line={spark(page)} />; };
+const Written = ({ p }) => { const s = summary(p.body, p.title); return <Card p={p} say={s.first || 'A page of your own'} />; };
 /** The headline of a page as it is now, for the list of pages. */
 export const Headline = ({ p, h, d }) => { const page = useShown(p.view, h, d); return page.say ?? page.why; };
 /** The pinned pages, small, for Today. */
-export const Pinned = ({ h, d }) => { const all = inOrder(h.pages).filter((p) => p.pinned && isShown(p)); return all.length > 0 && <div className="grid glances">{all.map((p) => <Glance key={p.id} p={p} h={h} d={d} />)}</div>; };
+export const Pinned = ({ h, d }) => { const all = h.pages.filter((p) => p.pinned); return all.length > 0 && <div className="grid glances">{all.map((p) => (isShown(p) ? <Glance key={p.id} p={p} h={h} d={d} /> : <Written key={p.id} p={p} />))}</div>; };
