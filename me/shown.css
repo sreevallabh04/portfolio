@@ -3,6 +3,8 @@
 /* The light runs to the edges and behind the menu, so this page keeps its own margins. */
 main.pages:has(> .shown):not(.gate) { margin: 0; padding: 0 0 calc(92px + env(safe-area-inset-bottom)); }
 body:has(.shown) .sky { background: #070b11; }
+/* Jarvis hides that sky to show its own. Under a page with its own light there would be two, so this one is covered, down to where Jarvis's bar begins. */
+body:has(.shown)::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(#070b11 86%, transparent); }
 .shown { font-size: var(--t2); }
 .shown .bits { container-type: inline-size; padding: 0 var(--right) var(--s2) var(--left); }
 .shown.lost .bits { padding-top: calc(var(--s3) + env(safe-area-inset-top)); }
@@ -163,7 +165,7 @@ body:has(.shown) .sky { background: #070b11; }
 /* The still picture is looked at on a phone, at about half its size, so its type is one step up. Nothing in it needs the screen's own layers. */
 .still { --t1: 20px; --t2: 20px; --left: var(--s3); --right: var(--s3); background: #070b11; }
 body:has(.still) { background: #070b11; }
-body:has(.still) .sky { display: none; }
+body:has(.still) .sky, body:has(.still)::before { display: none; }
 main.pages:has(> .still):not(.gate) { padding: 0; }
 .still .hero { min-height: 400px; }
 .still .hero .over { padding-top: 116px; }
