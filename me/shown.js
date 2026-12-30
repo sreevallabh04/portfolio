@@ -43,7 +43,7 @@ export function roll(a, b, k) {
 const SPANS = [[30, '30 days'], [90, '3 months'], [180, '6 months'], [365, '12 months']], STEPS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month']];
 /** What can be changed, each with the view it leads to. A length nobody can pick here, such as "this month", comes first and is the one that's on. */
 export function ways(page) {
-  const { span, days, ...rest } = page.view, now = page.when.replace(/^in the last /, ''), by = page.view.by ?? page.blocks.find((b) => b.t === 'chart')?.by;
+  const { span, days, from, to, ...rest } = page.view, now = page.when.replace(/^in the last /, ''), by = page.view.by ?? page.blocks.find((b) => b.t === 'chart')?.by;
   const time = SPANS.map(([n, name]) => ({ name, on: name === now, view: { ...rest, days: n } }));
   return { time: time.some((x) => x.on) ? time : [{ name: cap(now), on: true, view: page.view }, ...time], by: by ? STEPS.map(([k, name]) => ({ name, on: k === by, view: { ...page.view, by: k } })) : [] };
 }
