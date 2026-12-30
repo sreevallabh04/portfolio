@@ -1,7 +1,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { addAll, dayAt, db, edit, pretty, remove, shift, swapPage } from './hub';
+import { STILL, addAll, dayAt, db, edit, pretty, remove, shift, swapPage } from './hub';
 import { enter, freeSlug, parse, slugOf, summary, tick, ticked } from './markdown';
 import { Chart, Icon, Panel, Row, Top } from './parts';
+import { Headline, Pin, Shown } from './shown';
+import { inOrder, isShown } from './shown.js';
 import { kmPerWeek, monday, perWeek, reach, series, smooth, standing, stillOn, sum } from './stats';
 import { Entry } from './today';
 import './pages.css';
@@ -238,22 +240,27 @@ const copy = async (s) => {
 };
 function One({ p, h, act, d, say, drop }) {
   const [pen, setPen] = useState(() => Boolean(kept(p.id))), [wrote, setWrote] = useState(false), [marks, go] = useTicks(p, act), cards = useMemo(() => parse(p.body, p.title), [p.body, p.title]);
+  if (isShown(p) && !pen) return (
+    <Shown p={p} h={h} d={d} act={act} notes={cards.length > 0 && <Cards cards={cards} marks={marks} go={go} h={h} d={d} act={act} />}>
+      <Pin p={p} act={act} /><button className="quiet" autoFocus={wrote} onClick={() => setPen(true)}>Edit</button><button className="quiet bad" onClick={drop}>Delete</button>
+    </Shown>
+  );
   return (
     <>
       <Back />
       <div className="top paper"><div className="who"><i><Mark of={p.icon} size={26} /></i><div><h1>{p.title}</h1></div></div>
-        {!pen && <div className="inline"><button className="white" autoFocus={wrote} onClick={() => setPen(true)}>Edit</button><button onClick={async () => say(await copy(p.body) ? 'Copied' : 'Couldn’t copy. Open Edit and copy it there.')}>Copy text</button><button className="quiet bad" onClick={drop}>Delete</button></div>}</div>
+        {!pen && <div className="inline"><button className="white" autoFocus={wrote} onClick={() => setPen(true)}>Edit</button><button onClick={async () => say(await copy(p.body) ? 'Copied' : 'Couldn’t copy. Open Edit and copy it there.')}>Copy text</button><Pin p={p} act={act} /><button className="quiet bad" onClick={drop}>Delete</button></div>}</div>
       {pen ? <Pen p={p} act={act} close={() => { setWrote(true); setPen(false); }} /> : cards.length ? <Cards cards={cards} marks={marks} go={go} h={h} d={d} act={act} />
         : <Panel kind="lone"><p>Nothing on this page yet.</p><button onClick={() => setPen(true)}>Write something</button></Panel>}
     </>
   );
 }
 
-const Sheet = ({ p }) => {
+const Sheet = ({ p, h, d }) => {
   const s = useMemo(() => summary(p.body, p.title), [p.body, p.title]);
   return (
     <a className="panel card" href={`#pages/${p.slug}`}>
-      <div className="who"><i><Mark of={p.icon} size={22} /></i><div><strong>{p.title}</strong><small>{s.first || (s.live ? 'Live from your dashboard' : 'Empty')}</small></div></div>
+      <div className="who"><i><Mark of={p.icon} size={22} /></i><div><strong>{p.title}</strong><small>{isShown(p) ? <Headline p={p} h={h} d={d} /> : s.first || (s.live ? 'Live from your dashboard' : 'Empty')}</small></div></div>
       {s.total > 0 && <div><div className="track" aria-hidden="true"><i style={{ width: `${(s.done / s.total) * 100}%` }} /></div><small>{s.done} of {s.total} done</small></div>}
     </a>
   );
@@ -290,7 +297,7 @@ function All({ h, act, d }) {
     <>
       <Top title="Pages" sub="Trips, lists, trackers: anything you want to keep in one place."><button className="white" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Close' : 'New page'}</button></Top>
       {more && <New act={act} d={d} />}
-      {h.pages.length > 0 && <div className="grid sheets">{h.pages.map((p) => <Sheet key={p.id} p={p} />)}</div>}
+      {h.pages.length > 0 && <div className="grid sheets">{inOrder(h.pages).map((p) => <Sheet key={p.id} p={p} h={h} d={d} />)}</div>}
       <Panel title={h.pages.length ? 'Text Jarvis for more' : 'Text Jarvis to make your first page'} kind="lone">{h.pages.length === 0 && <p>Send something like this on WhatsApp and the page shows up here. New page makes one by hand.</p>}<ul className="asks">{ASKS.map((x) => <li key={x} className="bubble mine">{x}</li>)}</ul></Panel>
     </>
   );
@@ -302,13 +309,30 @@ const find = (pages, arg) => {
   const s = (() => { try { return decodeURIComponent(arg); } catch { return arg; } })().trim().toLowerCase(), k = /[a-z0-9]/.test(s) && slugOf(s);
   return pages.find((p) => p.slug === s) ?? pages.find((p) => p.title.toLowerCase() === s) ?? pages.find((p) => p.slug === k) ?? pages.find((p) => slugOf(p.title) === k);
 };
-export function Pages({ h, act, d, arg, say }) {
+/**
+ * Jarvis opens a page right after making it, so it may not be in what was loaded. Then it's looked for again: at once, and every second for a while.
+ * The still picture is of charts only, so there it waits for those.
+ */
+function Seek({ arg, refresh }) {
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    let t; const until = Date.now() + (STILL ? 12000 : 10000), look = async () => {
+      try { const p = find(await got(db.from('pages').select('*')), arg); if (p && (!STILL || isShown(p))) await refresh(); } catch { /* offline: the next try is in a second */ }
+      if (t !== null) { if (Date.now() < until) t = setTimeout(look, 1000); else setOver(true); }
+    };
+    look(); return () => { clearTimeout(t); t = null; };
+  }, [arg, refresh]);
+  if (over && !STILL) return <Missing />;
+  return STILL ? null : <div className="shown lost"><div className="bits seek"><Back /><div className="dawn" aria-hidden="true" /><p role="status">Getting this page ready</p></div></div>;
+}
+export function Pages({ h, act, d, arg, say, refresh }) {
   const [gone, setGone] = useState(false), [on, setOn] = useState(null), p = arg && (h.pages.find((x) => x.id === on) ?? find(h.pages, arg));
   if (p && p.id !== on) setOn(p.id);
   // A new title brings a new address. An open page stays open and takes its new address along.
   const slug = p?.slug; useEffect(() => { const { hash } = window.location; if (slug && hash.startsWith('#pages/') && hash !== `#pages/${slug}`) window.history.replaceState(null, '', `#pages/${slug}`); }, [slug]);
+  if (STILL && !isShown(p)) return <Seek arg={arg ?? ''} refresh={refresh} />;
   if (!arg || (!p && gone)) return <All h={h} act={act} d={d} />;
-  if (!p) return <Missing />;
+  if (!p) return on ? <Missing /> : <Seek key={arg} arg={arg} refresh={refresh} />;
   const drop = async () => { setGone(true); if (await act(() => remove('pages', p.id), 'Deleted. Undo it in Setup.')) window.location.hash = 'pages'; else setGone(false); };
   return <One key={p.id} p={p} h={h} act={act} d={d} say={say} drop={drop} />;
 }

@@ -4,6 +4,7 @@ import { add, addAll, edit, nowIs, one, pretty, put, remove, shift, takeBack, un
 import { keysOf } from './money';
 import { Form, Icon, Meter, Panel, Row, rest, useOnce } from './parts';
 import { flip, forCoach, tasks } from './say';
+import { Pinned } from './shown';
 import { ago, already, incoming, quietly, rupees, spends } from './spend';
 import { HABITS, agenda, nextBirthday, planned, shown, sum, weekday } from './stats';
 
@@ -140,6 +141,7 @@ export function Today({ h, act, d, tell }) {
         </Panel>
       </div>
       </div>
+      <Pinned h={h} d={d} />
       <div className="grid">
         <Panel title="Eaten">
           {foods.length === 0 && <p className="none">Nothing logged yet.</p>}

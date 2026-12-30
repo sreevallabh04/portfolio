@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { TABLET, add, configured, dayAt, db, edit, everything, history, leave, letIn, load, newest, plain, pretty, put, remove, rpc, server, shift, today } from './hub';
+import { STILL, TABLET, add, configured, dayAt, db, edit, everything, history, leave, letIn, load, newest, plain, pretty, put, remove, rpc, server, shift, today } from './hub';
 import { Brain } from './brain';
 import { Coach } from './coach';
 import { Chart, Form, Icon, Panel, Row, Top } from './parts';
@@ -200,10 +200,10 @@ function App() {
   const { tab, arg } = at, View = TABS[tab][1], tell = (t) => { setLine(t); window.location.hash = 'coach'; };
   return (
     <>
-      <div className="sky" aria-hidden="true" /><nav aria-label="Sections">{Object.entries(TABS).map(([k, [t]]) => (
-        <a key={k} href={`#${k}`} className={LATER.includes(k) ? 'later' : k === 'more' ? `more${LATER.includes(tab) ? ' on' : ''}` : undefined} aria-current={k === tab ? 'page' : undefined}><Icon of={k} /><span>{t}</span></a>))}</nav>
+      <div className="sky" aria-hidden="true" />{!STILL && <nav aria-label="Sections">{Object.entries(TABS).map(([k, [t]]) => (
+        <a key={k} href={`#${k}`} className={LATER.includes(k) ? 'later' : k === 'more' ? `more${LATER.includes(tab) ? ' on' : ''}` : undefined} aria-current={k === tab ? 'page' : undefined}><Icon of={k} /><span>{t}</span></a>))}</nav>}
       <main key={tab + (['training', 'pages'].includes(tab) ? arg ?? '' : '')} className={tab}><View h={h} act={act} say={setNote} d={d} arg={arg} refresh={refresh} tell={tell} asked={line} clear={clear} /></main>
-      {toast}
+      {!STILL && toast}
     </>
   );
 }
