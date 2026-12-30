@@ -222,6 +222,7 @@ function tell(m, { days, now, was, points, by: unit, goal, when, from, d, past }
   if (m.kind === "goal") {
     // Today isn't over: it counts once the target is reached, and for a limit from tomorrow on.
     const over = goal ? now.filter((p) => past || p.x < d || (!m.less && p.y >= goal)) : now, full = over.length ? over : now, avg = m.zero ? sum(ys) / (between([days[0].x, from].sort()[1], d) + 1) : mean(full.map((p) => p.y)), hit = goal ? full.filter((p) => (m.less ? p.y <= goal : p.y >= goal)).length : 0, best = m.less ? null : Math.max(...ys);
+    if (goal && !over.length && !m.zero) return { say: `${name}: ${f(last.y)} so far today.`, sub: `The target is ${f(goal)}${m.less ? " at most" : ""}. Nothing else is logged ${when}, so there is no full day to judge yet.`, facts: [["Today", f(last.y), "so far"], ["Target", f(goal), m.less ? "at most" : "at least"]] };
     const facts = [["Average", f(avg), `a ${m.each ?? "day"}`], goal && ["Target", f(goal), m.less ? "at most" : "at least"], goal && ["On target", `${hit} of ${full.length}`, `logged ${per(m)}`], best !== null && ["Best", m.top ? `${say(best, 0)} of ${m.top}` : f(best), pretty(now.find((p) => p.y === best).x)]].filter(Boolean);
     const few = !m.zero && now.length < between(from, d) ? ` ${title(many(now.length, m.each ?? "day"))} logged ${when}.` : "";
     if (!goal) return { say: `${m.told(avg)} ${when}.`, sub: `The most was ${m.top ? say(best, 0) : f(best)}, on ${pretty(now.find((p) => p.y === best).x)}.${few}`, facts };
