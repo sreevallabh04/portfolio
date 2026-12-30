@@ -96,7 +96,10 @@ export const takeBack = async (tbl, id, now) => {
 };
 
 const missing = (r) => ['PGRST205', '42P01'].includes(r.error?.code);
-const linked = () => db.from('devices').select('id,name,scope,created_at,last_used,revoked,opens').order('created_at');
+const linked = async () => {
+  const of = (cols) => db.from('devices').select(cols).order('created_at'), base = 'id,name,scope,created_at,last_used,revoked', r = await of(`${base},opens`);
+  return r.error?.code === '42703' ? of(base) : r; // a database without the newest column still opens the page
+};
 /** What may use the hub besides this page, and when it last did. Small, so an open page can ask often. */
 export const devices = async () => ok(await linked());
 

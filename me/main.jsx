@@ -57,7 +57,9 @@ const MAY = { gym: 'Workouts only.', life: 'Everything except money, people and 
 
 function Setup({ h, act, say }) {
   const [code, setCode] = useState(null), [many, setMany] = useState(30), [gone, setGone] = useState(false), [far, setFar] = useState(null), linked = (name) => h.devices.find((x) => !x.revoked && x.name === name);
-  const pair = (device, access) => act(async () => setCode({ device, code: await rpc('start_pairing', { device, access }) }));
+  // Who else gets in is decided only where the password was typed, so not on a tablet that Jarvis lets in.
+  const own = TABLET && h.devices.some((x) => x.opens && !x.revoked), typed = (name, args) => rpc(name, args).catch((e) => { throw new Error(/not allowed/.test(e.message) ? 'sign out, sign in with your password, and try again.' : e.message); });
+  const pair = (device, access) => act(async () => setCode({ device, code: await typed('start_pairing', { device, access }) }));
   const save = async () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(await everything())], { type: 'application/json' })); a.download = `hq-${today()}.json`; a.click(); URL.revokeObjectURL(a.href); };
   // The page comes with the last 30 changes. Older ones, or only what was deleted, are fetched when asked for.
   useEffect(() => {
@@ -76,12 +78,12 @@ function Setup({ h, act, say }) {
   const label = (c) => { const r = c.after ?? c.before; if (c.tbl === 'budgets') return `${r.category || 'month'} budget ₹${r.amount}`; if (c.tbl === 'money') return [rupees(r.amount), r.merchant || r.note, r.category].filter(Boolean).join(', '); if (c.tbl === 'merchants') return [r.name.replace(/(^|\s)\S/g, (x) => x.toUpperCase()), r.category].filter(Boolean).join(', '); if (c.tbl === 'studies') return `${r.minutes} minutes of ${r.topic}`; return r.name ?? r.title ?? r.habit ?? (r.exercise || (c.tbl === 'plan_changes' ? `${r.day ?? ''} ${r.value}`.trim() : null)) ?? (r.kind ? `${r.kind.replace('_', ' ')} ${r.value ?? r.amount}` : r.key); };
   return (
     <>
-      <Top title="Setup">{!TABLET && <button onClick={leave}>Sign out</button>}</Top>
+      <Top title="Setup">{!own && <button onClick={leave}>Sign out</button>}</Top>
       <div className="grid">
         <Panel title="Devices">
-          {h.devices.filter((x) => !x.revoked).map((x) => <Row key={x.id} sub={`${MAY[x.scope]} ${x.last_used ? `Last used ${pretty(dayAt(x.last_used))}` : 'Not used yet'}`} end={<button className="quiet" onClick={() => act(() => rpc('revoke_device', { device: x.id }), 'Shut out. If it was lost, sign out all other screens too.')}>Shut out</button>}>{x.name}</Row>)}
-          {!TABLET && h.devices.filter((x) => !x.revoked && x.name === 'Jarvis' && x.scope === 'all').map((x) => <Row key={`${x.id} password`} sub={x.opens ? 'Not asked. Jarvis opens this page by itself.' : 'Asked for, as in any browser.'} end={<button className="quiet" onClick={() => act(() => rpc('let_open', { device: x.id, yes: !x.opens }), x.opens ? 'The tablet asks too from its next sign-in. For that right away, sign out all other screens.' : 'Jarvis’s tablet doesn’t ask any more')}>{x.opens ? 'Ask for it' : 'Don’t ask'}</button>}>Password on the tablet</Row>)}
-          {code ? <div className="code"><p>{code.device === 'Ballast' ? 'On the phone that has Ballast:' : 'Give Jarvis this code:'}</p><strong>{code.code.slice(0, 5)}-{code.code.slice(5)}</strong>
+          {h.devices.filter((x) => !x.revoked).map((x) => <React.Fragment key={x.id}><Row sub={`${MAY[x.scope]} ${x.last_used ? `Last used ${pretty(dayAt(x.last_used))}` : 'Not used yet'}`} end={<button className="quiet" onClick={() => act(() => rpc('revoke_device', { device: x.id }), 'Shut out. If it was lost, sign out all other screens too.')}>Shut out</button>}>{x.name}</Row>
+            {!TABLET && x.name === 'Jarvis' && x.scope === 'all' && <Row sub={x.opens ? 'Not asked. Jarvis opens this page by itself.' : 'Asked for when it signs in, as in any browser.'} end={<button className="quiet" aria-label={x.opens ? 'Ask for the password on the tablet' : 'Don’t ask for the password on the tablet'} onClick={() => act(() => typed('let_open', { device: x.id, yes: !x.opens }), x.opens ? 'Done. If the dashboard is open on the tablet, sign out all other screens too. It can stay open for up to an hour.' : 'Jarvis’s tablet opens by itself again within a minute')}>{x.opens ? 'Ask for it' : 'Don’t ask'}</button>}>Password on the tablet</Row>}</React.Fragment>)}
+          {own ? <small>To connect Ballast or Jarvis again, open Setup on your phone or laptop.</small> : code ? <div className="code"><p>{code.device === 'Ballast' ? 'On the phone that has Ballast:' : 'Give Jarvis this code:'}</p><strong>{code.code.slice(0, 5)}-{code.code.slice(5)}</strong>
               {code.device === 'Ballast' && <a className="solid" href={`ballast://pair?u=${encodeURIComponent(server)}&c=${code.code}`}>Open Ballast and connect</a>}<small>Works once, for 10 minutes. Nobody else should see it.</small></div>
             : <div className="stack"><button className={linked('Ballast') ? '' : 'solid'} onClick={() => pair('Ballast', 'gym')}>Connect Ballast{linked('Ballast') && ' again'}</button><button className={linked('Jarvis') ? '' : 'solid'} onClick={() => pair('Jarvis', linked('Jarvis')?.scope ?? 'all')}>Connect Jarvis {linked('Jarvis') ? 'again' : 'with everything'}</button>
               {!linked('Jarvis') && <><small>Then a WhatsApp message to Jarvis can change anything here.</small><button onClick={() => pair('Jarvis', 'life')}>Connect Jarvis, without money, people and pages</button></>}</div>}
@@ -91,7 +93,7 @@ function Setup({ h, act, say }) {
         <Panel title="Connect Claude or Gemini"><p>Your HQ is an MCP server. In the AI app, add a custom connector with this address, then approve it here.</p><code>{server}/mcp</code><button onClick={async () => { await navigator.clipboard.writeText(`${server}/mcp`); say('Copied'); }}>Copy</button><small>An AI app you approve can read and change everything here, money and people included.</small></Panel>
         <Panel title="Targets"><Form keep fields={[['kcal', 'Calories a day', 'number', { defaultValue: h.targets.kcal, min: 1500, max: 4500, required: true }], ['protein', 'Protein, g', 'number', { defaultValue: h.targets.protein, min: 50, max: 300, required: true }], ['sleep_h', 'Sleep, hours', 'number', { defaultValue: h.targets.sleep_h, min: 5, max: 10, required: true }], ['water_ml', 'Water, ml', 'number', { defaultValue: h.targets.water_ml ?? 3000, min: 1000, max: 6000, required: true }]]}
           go={(v) => act(async () => { if (Object.keys(v).length) await put('targets', Object.entries(v).map(([key, value]) => ({ key, value })), 'key'); }, 'Saved')} /></Panel>
-        {!TABLET && <Panel title="Password"><Form fields={NEW} go={(v) => act(() => change(v), 'Password changed')} label="Change" /></Panel>}
+        {!own && <Panel title="Password"><Form fields={NEW} go={(v) => act(() => change(v), 'Password changed')} label="Change" /></Panel>}
         <Panel title="Backup"><p>Your PC saves a copy every Sunday evening if it’s on. The free database keeps none of its own.</p><button className="solid" onClick={() => save().catch((e) => say(e.message))}>Download everything</button></Panel>
         <Panel title="Latest changes" wide side={<button className="quiet" aria-pressed={gone} onClick={() => { setGone(!gone); setMany(30); }}>{gone ? 'Show all changes' : 'Only what was deleted'}</button>}>{latest.length === 0 && <None>Nothing yet.</None>}{latest.map((c) => <Row key={c.id} sub={`${c.actor}, ${new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`} end={<button className="quiet" onClick={() => act(() => undo(c), 'Undone')}>Undo</button>}>{{ insert: 'Added', update: 'Changed', delete: 'Deleted' }[c.op]} in {c.tbl === 'merchants' ? 'shops' : c.tbl.replace('_', ' ')}: {label(c)}</Row>)}{latest.length >= many && <button onClick={() => setMany(many + 30)}>Show older</button>}</Panel>
       </div>
@@ -126,13 +128,12 @@ function SignIn({ note, say }) {
 function LetIn({ note, say }) {
   const [why, setWhy] = useState(''), [tries, setTries] = useState(0), [typing, setTyping] = useState(false);
   useEffect(() => {
-    if (typing) return undefined;
-    let t, on = true;
-    letIn().then((w) => { if (!on || !w) return; setWhy(w); t = setTimeout(() => setTries(tries + 1), w === 'refused' ? 300000 : Math.min(10 * 2 ** tries, 120) * 1000); });
+    let t, on = true; // it goes on trying behind the password box, which stays once it's there
+    letIn().catch(() => 'later').then((w) => { if (!on || !w) return; setWhy((was) => (was === 'refused' ? was : w)); t = setTimeout(() => setTries(tries + 1), w === 'refused' ? 60000 : Math.min(10 * 2 ** tries, 120) * 1000); });
     return () => { on = false; clearTimeout(t); };
-  }, [tries, typing]);
-  if (typing || why === 'refused') return <SignIn note={note || (typing ? '' : 'Jarvis may not open this page by itself. Allow it in Setup on your phone or laptop, or sign in here.')} say={say} />;
-  return <Gate><p>{why ? 'Can’t open it right now. Trying again.' : 'Opening'}</p>{why && <button onClick={() => setTyping(true)}>Use the password</button>}</Gate>;
+  }, [tries]);
+  if (typing || why === 'refused') return <SignIn note={note || (typing ? '' : 'Jarvis isn’t allowed to open this page by itself. Change that in Setup on your phone or laptop, or sign in here.')} say={say} />;
+  return <Gate><p role="status">{why ? 'Can’t open it right now. Trying again.' : 'Opening'}</p>{why && <button onClick={() => setTyping(true)}>Use the password</button>}</Gate>;
 }
 const NEW = [['password', 'New password, 12 characters or more', 'password', { required: true, minLength: 12, maxLength: 72, autoComplete: 'new-password' }]];
 const others = async () => { const { error } = await db.auth.signOut({ scope: 'others' }); if (error) throw new Error(plain(error.message)); };
@@ -181,9 +182,9 @@ function App() {
   const seen = useRef(0); useEffect(() => { if (h) seen.current = h.changes[0]?.id ?? 0; }, [h]);
   useEffect(() => { if (!owner || consent) return undefined; const t = setInterval(async () => { if (document.visibilityState !== 'visible') return; setD(today()); try { if (await newest() !== seen.current) await refresh(); } catch { /* offline: the next try is in ten seconds */ } }, 10000); return () => clearInterval(t); }, [owner, consent, refresh]);
   const act = async (work, said) => {
-    try { await work(); } catch (e) { setNote(`Not saved: ${e.message}`); return false; }
+    try { await work(); } catch (e) { seen.current = -1; setNote(`Not saved: ${e.message}`); return false; } // it may have been saved all the same, so the next look fetches everything
     shown.current = asked.current;
-    try { await refresh(); if (said) setNote(said); } catch { setNote('Saved. This page will catch up once the connection is back.'); }
+    try { await refresh(); if (said) setNote(said); } catch { seen.current = -1; setNote('Saved. This page will catch up once the connection is back.'); }
     return true;
   };
   const clear = useCallback(() => setLine(''), []);
