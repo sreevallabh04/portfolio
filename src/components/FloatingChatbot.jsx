@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, Minimize2, Maximize2 } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { openChat, readChat, sayInChat } from '@/lib/siteChat';
 import { askAI } from '@/lib/ai';
 import emailjs from '@emailjs/browser';
 
@@ -14,7 +14,6 @@ const FloatingChatbot = () => {
   const [isTyping, setIsTyping] = useState(false);
   const [sessionId, setSessionId] = useState(null);
   const [adminActive, setAdminActive] = useState(false);
-  const [hasGreeted, setHasGreeted] = useState(false);
   const [windowSize, setWindowSize] = useState({
     width: typeof window !== 'undefined' ? window.innerWidth : 1024,
     height: typeof window !== 'undefined' ? window.innerHeight : 768
@@ -22,8 +21,10 @@ const FloatingChatbot = () => {
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
-  const subscriptionRef = useRef(null);
-  const sessionSubscriptionRef = useRef(null);
+  const chatRef = useRef(null); // the id of the chat, or a promise of it
+  const seenRef = useRef(new Set()); // Sreevallabh's messages that are shown already
+  const waitingRef = useRef(false); // for his answer, so the AI stays out
+  const activeRef = useRef(0); // when something last happened
 
   const getResponsivePosition = () => {
     const isMobile = windowSize.width < 768;
@@ -51,18 +52,12 @@ const FloatingChatbot = () => {
     scrollToBottom();
   }, [messages]);
 
-  // Create session in Supabase and subscribe to realtime
   const createSession = useCallback(async () => {
     try {
-      const { data, error } = await supabase
-        .from('chat_sessions')
-        .insert([{ visitor_name: 'Visitor', is_active: true, admin_active: false }])
-        .select()
-        .single();
+      const id = await openChat();
 
-      if (error) throw error;
-
-      setSessionId(data.id);
+      setSessionId(id);
+      setAdminActive(false);
 
       // Send email notification
       try {
@@ -72,7 +67,7 @@ const FloatingChatbot = () => {
           {
             to_name: 'Sreevallabh',
             from_name: 'Portfolio Chatbot',
-            message: `New visitor started a chat session on your portfolio!\n\nSession ID: ${data.id}\nTime: ${new Date().toLocaleString()}\n\nHead to your admin panel to take over the conversation.`,
+            message: `New visitor started a chat session on your portfolio!\n\nTime: ${new Date().toLocaleString()}\n\nHead to your admin panel to take over the conversation.`,
           },
           import.meta.env.VITE_EMAILJS_PUBLIC_KEY
         );
@@ -80,98 +75,95 @@ const FloatingChatbot = () => {
         console.error('EmailJS notification failed:', emailErr);
       }
 
-      // Subscribe to new messages for this session
-      subscriptionRef.current = supabase
-        .channel(`messages:${data.id}`)
-        .on(
-          'postgres_changes',
-          {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'messages',
-            filter: `session_id=eq.${data.id}`,
-          },
-          (payload) => {
-            const newMsg = payload.new;
-            if (newMsg.sender === 'admin' || newMsg.sender === 'ai') {
-              setMessages((prev) => {
-                if (prev.some((m) => m.id === newMsg.id)) return prev;
-                return [
-                  ...prev,
-                  {
-                    id: newMsg.id,
-                    type: 'bot',
-                    content: newMsg.content,
-                    sender: newMsg.sender,
-                    timestamp: new Date(newMsg.created_at),
-                  },
-                ];
-              });
-              setIsTyping(false);
-            }
-          }
-        )
-        .subscribe();
-
-      // Subscribe to session changes (admin_active toggling)
-      sessionSubscriptionRef.current = supabase
-        .channel(`session:${data.id}`)
-        .on(
-          'postgres_changes',
-          {
-            event: 'UPDATE',
-            schema: 'public',
-            table: 'chat_sessions',
-            filter: `id=eq.${data.id}`,
-          },
-          (payload) => {
-            setAdminActive(payload.new.admin_active);
-          }
-        )
-        .subscribe();
-
-      return data.id;
+      return id;
     } catch (err) {
       console.error('Failed to create chat session:', err);
+      chatRef.current = null; // the next message tries again
       return null;
     }
   }, []);
 
-  // When chat opens, create session if needed
+  /** The id of this visitor's chat, or null while the database can't be reached. */
+  const getSession = useCallback(() => {
+    chatRef.current ??= createSession();
+    return chatRef.current;
+  }, [createSession]);
+
+  // When chat opens, greet and create a session if needed
   useEffect(() => {
-    if (isOpen && !isMinimized && !sessionId) {
-      createSession().then((id) => {
-        if (id && !hasGreeted) {
-          const greeting = {
-            id: 'greeting',
-            type: 'bot',
-            sender: 'ai',
-            content:
-              "Hey there! I'm Sreevallabh's AI assistant. I can answer questions about his projects, skills, experience, and more. What would you like to know?",
-            timestamp: new Date(),
-          };
-          setMessages([greeting]);
-          setHasGreeted(true);
+    if (!isOpen || isMinimized) return;
+    getSession();
+    setMessages((prev) =>
+      prev.length
+        ? prev
+        : [
+            {
+              id: 'greeting',
+              type: 'bot',
+              sender: 'ai',
+              content:
+                "Hey there! I'm Sreevallabh's AI assistant. I can answer questions about his projects, skills, experience, and more. What would you like to know?",
+              timestamp: new Date(),
+            },
+          ]
+    );
+    setTimeout(() => inputRef.current?.focus(), 300);
+  }, [isOpen, isMinimized, getSession]);
+
+  // Sreevallabh's messages, and whether he has joined. It only asks while the chat is open and the page is in view,
+  // and less often when nothing has happened for two minutes. The AI's messages come from this page, so they are here already.
+  useEffect(() => {
+    if (!isOpen || !sessionId) return undefined;
+    let timer;
+    let asking = false;
+    let on = true;
+    activeRef.current = Date.now();
+
+    const look = async () => {
+      if (asking || document.visibilityState !== 'visible') return;
+      clearTimeout(timer);
+      asking = true;
+      let joined = false;
+      try {
+        const chat = await readChat(sessionId);
+        if (!on) return;
+        joined = Boolean(chat?.owner);
+        const news = (chat?.messages ?? []).filter((m) => m.sender === 'admin' && !seenRef.current.has(m.id));
+        setAdminActive(joined);
+        if (news.length) {
+          news.forEach((m) => seenRef.current.add(m.id));
+          activeRef.current = Date.now();
+          setMessages((prev) => [
+            ...prev,
+            ...news.map((m) => ({
+              id: m.id,
+              type: 'bot',
+              content: m.content,
+              sender: 'admin',
+              timestamp: new Date(m.created_at),
+            })),
+          ]);
         }
-      });
-    }
-
-    if (isOpen && !isMinimized) {
-      setTimeout(() => inputRef.current?.focus(), 300);
-    }
-  }, [isOpen, isMinimized, sessionId, hasGreeted, createSession]);
-
-  // Cleanup subscriptions on unmount
-  useEffect(() => {
-    return () => {
-      if (subscriptionRef.current) {
-        supabase.removeChannel(subscriptionRef.current);
-      }
-      if (sessionSubscriptionRef.current) {
-        supabase.removeChannel(sessionSubscriptionRef.current);
+        if (waitingRef.current && (news.length || !joined)) {
+          waitingRef.current = false;
+          setIsTyping(false);
+        }
+      } catch {
+        // offline: the next look is soon enough
+      } finally {
+        asking = false;
+        if (on) timer = setTimeout(look, joined || Date.now() - activeRef.current < 120000 ? 4000 : 15000);
       }
     };
-  }, []);
+
+    look();
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      on = false;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, [isOpen, sessionId]);
 
   // AI response, by way of the server
   const getAIResponse = async (userMessage, conversationMsgs) => {
@@ -187,7 +179,7 @@ const FloatingChatbot = () => {
   };
 
   const handleSendMessage = async () => {
-    if (!inputValue.trim() || !sessionId) return;
+    if (!inputValue.trim() || isTyping) return;
     const text = inputValue.trim();
 
     const userMessage = {
@@ -200,60 +192,58 @@ const FloatingChatbot = () => {
     setMessages((prev) => [...prev, userMessage]);
     setInputValue('');
     setIsTyping(true);
+    activeRef.current = Date.now();
 
     // Store visitor message in Supabase
+    let id = null;
+    let stored = null;
     try {
-      await supabase.from('messages').insert([
-        { session_id: sessionId, content: text, sender: 'visitor' },
-      ]);
-
-      // Update last_message_at
-      await supabase
-        .from('chat_sessions')
-        .update({ last_message_at: new Date().toISOString() })
-        .eq('id', sessionId);
+      id = await getSession();
+      if (id) stored = await sayInChat(id, text);
+      if (id && !stored) {
+        // That chat was closed, so go on in a new one
+        chatRef.current = null;
+        id = await getSession();
+        if (id) stored = await sayInChat(id, text);
+      }
     } catch (err) {
       console.error('Failed to store message:', err);
     }
 
-    // Check if admin is active -- if so, don't generate AI response
-    try {
-      const { data: sessionData } = await supabase
-        .from('chat_sessions')
-        .select('admin_active')
-        .eq('id', sessionId)
-        .single();
-
-      if (sessionData?.admin_active) {
-        // Admin is active, they will reply. Keep typing indicator.
-        return;
-      }
-    } catch (err) {
-      console.error('Failed to check admin status:', err);
+    if (stored?.owner) {
+      // Sreevallabh has joined and will reply. Keep typing indicator.
+      waitingRef.current = true;
+      setAdminActive(true);
+      return;
     }
 
-    // AI generates response
-    try {
-      const allMessages = [...messages, userMessage];
-      const aiText = await getAIResponse(text, allMessages);
-
-      // Store AI message in Supabase (realtime will deliver it)
-      await supabase.from('messages').insert([
-        { session_id: sessionId, content: aiText, sender: 'ai' },
-      ]);
-    } catch (err) {
-      console.error('AI response error:', err);
+    const addReply = (content) => {
       setIsTyping(false);
       setMessages((prev) => [
         ...prev,
-        {
-          id: `error-${Date.now()}`,
-          type: 'bot',
-          sender: 'ai',
-          content: "Sorry, I'm having trouble responding right now. Please try again!",
-          timestamp: new Date(),
-        },
+        { id: `reply-${Date.now()}`, type: 'bot', sender: 'ai', content, timestamp: new Date() },
       ]);
+    };
+
+    if (!stored && adminActive) {
+      addReply("That message didn't reach Sreevallabh. Please send it again.");
+      return;
+    }
+
+    // AI generates response
+    let aiText;
+    try {
+      aiText = await getAIResponse(text, [...messages, userMessage]);
+    } catch (err) {
+      console.error('AI response error:', err);
+      addReply("Sorry, I'm having trouble responding right now. Please try again!");
+      return;
+    }
+    addReply(aiText);
+
+    // Store AI message in Supabase
+    if (stored) {
+      sayInChat(id, aiText.slice(0, 8000), true).catch((err) => console.error('Failed to store message:', err));
     }
   };
 
@@ -432,6 +422,7 @@ const FloatingChatbot = () => {
                       onChange={(e) => setInputValue(e.target.value)}
                       onKeyDown={handleKeyPress}
                       placeholder="Ask about Sreevallabh..."
+                      maxLength={2000}
                       className="flex-1 bg-gray-800/50 border border-gray-700 rounded-full px-4 py-2 text-white placeholder-gray-400 focus:outline-none focus:border-[#e50914] transition-colors text-sm"
                       disabled={isTyping}
                     />

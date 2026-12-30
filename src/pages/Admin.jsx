@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import {
   Send, LogOut, UserCheck, Bot, Trash2, ArrowLeft,
   PenSquare, MessagesSquare, Loader2, ShieldCheck,
 } from 'lucide-react';
 import { useAdminAuth } from '@/lib/useAdminAuth';
 import PostEditor from '@/components/admin/PostEditor';
+// The chats are locked to the owner's sign-in on /me/, which is another one than this page's.
+import { db } from '../../me/hub';
 
 const ChatConsole = ({ onSignOut }) => {
   const [sessions, setSessions] = useState([]);
@@ -15,121 +17,70 @@ const ChatConsole = ({ onSignOut }) => {
   const [sending, setSending] = useState(false);
 
   const messagesEndRef = useRef(null);
-  const messagesChannelRef = useRef(null);
-  const sessionsChannelRef = useRef(null);
 
   // Fetch active sessions
   const fetchSessions = useCallback(async () => {
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from('chat_sessions')
       .select('*')
       .eq('is_active', true)
       .order('last_message_at', { ascending: false, nullsFirst: false });
 
     if (!error && data) {
-      // For each session, get the last message and unread count
-      const enriched = await Promise.all(
-        data.map(async (session) => {
-          const { data: msgs } = await supabase
-            .from('messages')
-            .select('content, sender, created_at')
-            .eq('session_id', session.id)
-            .order('created_at', { ascending: false })
-            .limit(1);
+      const { data: msgs } = await db
+        .from('messages')
+        .select('session_id, content, sender, created_at')
+        .in('session_id', data.map((session) => session.id))
+        .order('created_at', { ascending: false })
+        .limit(1000);
 
-          const { count } = await supabase
-            .from('messages')
-            .select('*', { count: 'exact', head: true })
-            .eq('session_id', session.id)
-            .eq('sender', 'visitor');
-
-          return {
-            ...session,
-            lastMessage: msgs?.[0] || null,
-            visitorMessageCount: count || 0,
-          };
-        })
+      setSessions(
+        data.map((session) => ({
+          ...session,
+          lastMessage: msgs?.find((m) => m.session_id === session.id) || null,
+        }))
       );
-      setSessions(enriched);
     }
   }, []);
 
-  // Subscribe to sessions realtime
-  useEffect(() => {
-
-    fetchSessions();
-
-    sessionsChannelRef.current = supabase
-      .channel('admin-sessions')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'chat_sessions' },
-        () => {
-          fetchSessions();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'messages' },
-        () => {
-          fetchSessions();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      if (sessionsChannelRef.current) {
-        supabase.removeChannel(sessionsChannelRef.current);
-      }
-    };
-  }, [fetchSessions]);
-
-  // Fetch messages for a session
+  // Fetch messages for a session. Without news the list stays the same one, so it doesn't scroll.
+  const selectedIdRef = useRef(null);
   const fetchMessages = useCallback(async (sessionId) => {
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from('messages')
       .select('*')
       .eq('session_id', sessionId)
       .order('created_at', { ascending: true });
 
-    if (!error && data) {
-      setMessages(data);
+    if (!error && data && selectedIdRef.current === sessionId) {
+      setMessages((prev) => (prev.length === data.length && prev.at(-1)?.id === data.at(-1)?.id ? prev : data));
     }
   }, []);
 
   // Select a session
-  const selectSession = useCallback(
-    async (session) => {
-      setSelectedSession(session);
-      await fetchMessages(session.id);
+  const selectSession = (session) => {
+    if (session.id !== selectedSession?.id) setMessages([]);
+    setSelectedSession(session);
+  };
 
-      // Unsubscribe previous
-      if (messagesChannelRef.current) {
-        supabase.removeChannel(messagesChannelRef.current);
-      }
+  // What is new, every five seconds while the page is in view
+  const selectedId = selectedSession?.id;
+  useEffect(() => {
+    selectedIdRef.current = selectedId;
+    const look = () => {
+      if (document.visibilityState !== 'visible') return;
+      fetchSessions();
+      if (selectedId) fetchMessages(selectedId);
+    };
 
-      // Subscribe to messages for this session
-      messagesChannelRef.current = supabase
-        .channel(`admin-messages:${session.id}`)
-        .on(
-          'postgres_changes',
-          {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'messages',
-            filter: `session_id=eq.${session.id}`,
-          },
-          (payload) => {
-            setMessages((prev) => {
-              if (prev.some((m) => m.id === payload.new.id)) return prev;
-              return [...prev, payload.new];
-            });
-          }
-        )
-        .subscribe();
-    },
-    [fetchMessages]
-  );
+    look();
+    const timer = setInterval(look, 5000);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, [fetchSessions, fetchMessages, selectedId]);
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -141,7 +92,7 @@ const ChatConsole = ({ onSignOut }) => {
     if (!selectedSession) return;
     const newState = !selectedSession.admin_active;
 
-    await supabase
+    await db
       .from('chat_sessions')
       .update({ admin_active: newState })
       .eq('id', selectedSession.id);
@@ -155,16 +106,18 @@ const ChatConsole = ({ onSignOut }) => {
     setSending(true);
 
     try {
-      await supabase.from('messages').insert([
+      const { error } = await db.from('messages').insert([
         { session_id: selectedSession.id, content: replyInput.trim(), sender: 'admin' },
       ]);
+      if (error) throw error;
 
-      await supabase
+      await db
         .from('chat_sessions')
         .update({ last_message_at: new Date().toISOString() })
         .eq('id', selectedSession.id);
 
       setReplyInput('');
+      await fetchMessages(selectedSession.id);
     } catch (err) {
       console.error('Failed to send reply:', err);
     } finally {
@@ -174,7 +127,7 @@ const ChatConsole = ({ onSignOut }) => {
 
   // Close a session
   const closeSession = async (sessionId) => {
-    await supabase
+    await db
       .from('chat_sessions')
       .update({ is_active: false, admin_active: false })
       .eq('id', sessionId);
@@ -185,14 +138,6 @@ const ChatConsole = ({ onSignOut }) => {
     }
     fetchSessions();
   };
-
-  // Cleanup
-  useEffect(() => {
-    return () => {
-      if (messagesChannelRef.current) supabase.removeChannel(messagesChannelRef.current);
-      if (sessionsChannelRef.current) supabase.removeChannel(sessionsChannelRef.current);
-    };
-  }, []);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col text-white md:flex-row">
@@ -387,6 +332,30 @@ const ChatConsole = ({ onSignOut }) => {
   );
 };
 
+/** The chats, or where to sign in for them. */
+const Chats = ({ onSignOut }) => {
+  const [session, setSession] = useState(undefined);
+
+  useEffect(() => {
+    if (!db) return undefined;
+    db.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = db.auth.onAuthStateChange((_event, next) => setSession(next));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  if (session) return <ChatConsole onSignOut={onSignOut} />;
+  if (db && session === undefined) return null;
+  return (
+    <p className="p-6 text-sm text-gray-400">
+      The chats are private.{' '}
+      <a href="/me/" className="text-white underline">
+        Sign in on your dashboard
+      </a>{' '}
+      to read them here.
+    </p>
+  );
+};
+
 /**
  * Sign-in for the console.
  *
@@ -412,7 +381,7 @@ const SignIn = ({ onSubmit, error, busy }) => {
           Console
         </h1>
         <p className="mb-6 text-sm text-gray-400">
-          Sign in with your Supabase account to write posts and answer chats.
+          Sign in with your Supabase account to write posts.
         </p>
 
         <input
@@ -501,7 +470,7 @@ const Admin = () => {
         </button>
       </header>
 
-      {tab === 'write' ? <PostEditor /> : <ChatConsole onSignOut={signOut} />}
+      {tab === 'write' ? <PostEditor /> : <Chats onSignOut={signOut} />}
     </div>
   );
 };
