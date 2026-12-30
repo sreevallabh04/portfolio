@@ -101,7 +101,7 @@ function dates(t, d) {
   const [a] = found, b = found.at(-1), open = found.length === 1 && /\b(?:since|from|starting(?: in)?) +$/.test(a.before);
   if (open) return { from: a.x }; if (found.length === 1 && a.no) return null; // one single day is no chart
   if (a.x > b.x) a.x = `${a.x.slice(0, 4) - 1}${a.x.slice(4)}`;
-  const to = b.no ? b.x : ends(b.x); return { from: a.x, ...(to < d && { to }), ...(found.length > 1 && !a.no && /\b(?:compare\w*|versus|vs|against|than)\b/.test(t) && { by: "month" }) };
+  const to = b.no ? b.x : ends(b.x); return { from: a.x, to, ...(found.length > 1 && !a.no && /\b(?:compare\w*|versus|vs|against|than)\b/.test(t) && { by: "month" }) };
 }
 /** How long and in which steps, from someone's own words. Only what they said. d is today. */
 export function range(ask, d) {
@@ -119,7 +119,7 @@ export function range(ask, d) {
 /** The first and the last day of what someone calls "last week", "in November", "yesterday", "on Monday" or "on 5 November". Null when it names no days. */
 export function daysOf(said, d) {
   const t = said.toLowerCase(), r = range(said, d), one = (x) => ({ from: x, to: x });
-  if (r.from) return { from: r.from, to: r.to ?? d }; if (r.span) return { from: r.span === "year" ? `${d.slice(0, 4)}-01-01` : START[r.span](d), to: d }; if (r.days) return { from: shift(d, 1 - r.days), to: d };
+  if (r.from) return { from: r.from, to: r.to < d ? r.to : d }; if (r.span) return { from: r.span === "year" ? `${d.slice(0, 4)}-01-01` : START[r.span](d), to: d }; if (r.days) return { from: shift(d, 1 - r.days), to: d };
   if (/\byesterday\b/.test(t)) return one(shift(d, -1)); if (/\btoday\b/.test(t)) return one(d);
   const n = WEEKDAYS.findIndex((x) => t.includes(x)); if (n >= 0) return one(shift(d, -((new Date(d).getUTCDay() - n + 7) % 7)));
   const x = dates(`from ${t.replace(/^.*?\bon (?:the )?/, "")}`, d); return x ? one(x.from) : null;
