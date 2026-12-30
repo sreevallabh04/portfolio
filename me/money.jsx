@@ -1,11 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { script } from './gmail.js';
-import { add, addAll, dayAt, devices, edit, one, pretty, put, remove, rpc, server, shift, takeBack, timeAt, unadd } from './hub';
+import { add, addAll, dayAt, db, devices, edit, one, plain, pretty, put, remove, rpc, server, shift, takeBack, timeAt, unadd } from './hub';
 import { Form, Icon, Panel, Stats, Top, changed, rest, settle, useOnce } from './parts';
-import { CATEGORIES, about, adds, ago, already, categoryOf, csv, lastMonths, lastNight, latest, monthBefore, monthOf, rupees, short, spends, unsorted, why } from './spend.js';
+import { CATEGORIES, about, adds, ago, already, cap, categoryOf, csv, lastNight, latest, monthBefore, monthOf, partOf, rupees, spends, sums, unsorted, why } from './spend.js';
+import { Now, Repeats, Shops, Year, periodName, soFar } from './year';
+import { SHOW, begun, kindOf, only as sortOf, repeating, rowsIn, search, since, step, topShops, yearFrom, yearOf, yearOfPeriod } from './year.js';
 import './money.css';
 
-export const cap = (s) => s && s[0].toUpperCase() + s.slice(1);
+export { cap };
 const clean = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 40);
 const named = (month, o = { month: 'long', year: 'numeric' }) => pretty(`${month}-01`, o);
 const when = (x, d) => (x === d ? 'Today' : x === shift(d, -1) ? 'Yesterday' : pretty(x, { weekday: 'short', day: 'numeric', month: 'short' }));
@@ -13,7 +15,9 @@ const paid = (m) => `${rupees(m.amount)}${m.merchant ? ` to ${m.merchant}` : ''}
 /** Whether the database puts that shop there from now on. It doesn't for a payment company, or for one lunch with a friend. */
 const keeps = async (m, category) => Boolean(m.merchant) && (await one('merchants', { name: m.merchant.toLowerCase() }).catch(() => null))?.category === category;
 const TYPES = [['spend', 'Spent'], ['save', 'Saved'], ['income', 'Received']];
-const NAMES = 'money-names', NAMELESS = 'No name in the mail';
+const NAMES = 'money-names', NAMELESS = 'No name from the bank';
+/** Where a payment that nobody typed came from. */
+const teller = (m) => (m.source === 'bank' ? 'your bank' : 'your email');
 
 /** Something that opens in place. Closing it gives the focus back to the button that opened it. */
 export function useOpen() {
@@ -48,7 +52,7 @@ function Quick({ h, act, d, names, month }) {
   const change = (v, done = null) => { typed.current = v; setLine(v); setLast(done); if (!v.trim()) setFixes([]); };
   const go = (e) => {
     e.preventDefault(); if (!list.length || typed.current !== line) return;
-    const text = `Added ${list.map((x) => `${rupees(x.amount)} for ${x.note || x.category}`).join(' and ')}${where(list.map((x) => x.day))}.${twice.length ? ` ${twice.map(paid).join(' and ')} from your email ${twice.length > 1 ? 'are' : 'is'} counted too.` : ''}`;
+    const text = `Added ${list.map((x) => `${rupees(x.amount)} for ${x.note || x.category}`).join(' and ')}${where(list.map((x) => x.day))}.${twice.length ? ` ${twice.map((m) => `${paid(m)} from ${teller(m)}`).join(' and ')} ${twice.length > 1 ? 'are' : 'is'} counted too.` : ''}`;
     once((free) => act(async () => { const ids = await addAll('money', list); change(rest(typed.current, line), { text, back: () => unadd('money', ids) }); free(); }));
   };
   // What was typed can be the note of a payment that is here already.
@@ -74,14 +78,14 @@ function Quick({ h, act, d, names, month }) {
           <React.Fragment key={i}><p><span><b>{rupees(x.amount)}</b> {x.note}</span>
             <Pick value={x.category} names={names} label={`Category of ${x.note || rupees(x.amount)}`} set={(category) => mend(i, { category })} />
             <input type="date" aria-label={`Day of ${x.note || rupees(x.amount)}`} value={x.day} min={shift(d, -400)} max={d} onChange={(e) => e.target.value && e.target.value <= d && mend(i, { day: e.target.value })} /></p>
-            <div role="status" className={m ? 'same' : 'only-heard'}>{m && <><small>{paid(m)} on this day is already here from your email.</small>{Object.keys(now).length > 0 && <button type="button" aria-busy={busy} onClick={() => join(i, m, now)}>{!now.category ? 'Add the note to it' : `${now.note ? 'Add the note and put' : 'Put'} it under ${now.category}`}</button>}</>}</div>
-            {was && <div className="same"><small>{paid(was)} the day before is here from your email.</small><button type="button" onClick={() => mend(i, { day: was.day })}>That’s the one</button></div>}</React.Fragment>); })}
+            <div role="status" className={m ? 'same' : 'only-heard'}>{m && <><small>{paid(m)} on this day is already here from {teller(m)}.</small>{Object.keys(now).length > 0 && <button type="button" aria-busy={busy} onClick={() => join(i, m, now)}>{!now.category ? 'Add the note to it' : `${now.note ? 'Add the note and put' : 'Put'} it under ${now.category}`}</button>}</>}</div>
+            {was && <div className="same"><small>{paid(was)} the day before is here from {teller(was)}.</small><button type="button" onClick={() => mend(i, { day: was.day })}>That’s the one</button></div>}</React.Fragment>); })}
         {heard.length === 0 && <p><small>{why(line, d)}</small></p>}</div>}
       {last && (!line || last.fix) && <p role="status">{last.text} <button type="button" className="link" ref={back} onClick={undo}>Undo</button></p>}
       <button type="button" className="link" {...full.button}>Saved, received or an older day</button>
     </div>
       {full.open && <div className="panel" onKeyDown={full.keys}><Form fields={[['kind', 'Type', TYPES], ['amount', 'Rupees', 'number', { required: true, min: 0.01, max: 9999999 }], ['category', 'Category', 'text', { list: NAMES, maxLength: 40 }], ['day', 'Day', 'date', { defaultValue: d, min: shift(d, -400), max: d, required: true }], ['note', 'Note', 'text', { maxLength: 300 }]]}
-        go={(v) => { const x = { note: '', ...v, category: clean(v.category) || (v.kind === 'spend' ? 'other' : '') }, m = v.kind === 'spend' && already([x], h.money)[0]; return act(() => add('money', x), `Saved${where([v.day])}${m ? `. ${paid(m)} from your email is counted too.` : ''}`); }} /></div>}
+        go={(v) => { const x = { note: '', ...v, category: clean(v.category) || (v.kind === 'spend' ? 'other' : '') }, m = v.kind === 'spend' && already([x], h.money)[0]; return act(() => add('money', x), `Saved${where([v.day])}${m ? `. ${paid(m)} from ${teller(m)} is counted too.` : ''}`); }} /></div>}
     </>
   );
 }
@@ -196,112 +200,171 @@ function Limit({ name, now, act, close, keys }) {
 }
 const Bar = ({ part, over, plain }) => <span className="track" aria-hidden="true"><i className={over ? 'over' : plain ? 'plain' : undefined} style={{ width: `${Math.min(100, part * 100)}%` }} /></span>;
 
-function Month({ x, title, act, today }) {
-  const at = useOpen(), left = x.budget ? Math.round(x.budget.amount) - Math.round(x.spent) : 0;
+/** The chosen month, quarter or year in numbers. Only a month has a budget. */
+function Period({ x, period, title, act, today, d }) {
+  const at = useOpen(), month = kindOf(period) === 'month', left = x.budget ? Math.round(x.budget.amount) - Math.round(x.spent) : 0;
   const words = left < 0 ? `${about(-left)} over budget` : left === 0 ? 'The budget is used up' : !x.days ? `${about(left)} under budget` : x.days === 1 ? `${about(left)} left for today` : `${about(left)} left, ${about(Math.floor(left / x.days))} a day for ${x.days} days`;
+  const of = [[x.days ? 'A day so far' : 'A day', month && x.spent > 0 && about(x.spent / today)], ['Received', x.earned > 0 && about(x.earned)], ['Paid back', x.back > 0 && about(x.back)], ['Saved', x.saved > 0 && about(x.saved)], ['Cash taken out', x.cash > 0 && about(x.cash)]].filter((s) => s[1]);
   return (
-    <Panel title={title} side={<button className="quiet" {...at.button}>{x.budget ? 'Change budget' : 'Set a budget'}</button>}>
+    <Panel title={title} side={month && <button className="quiet" {...at.button}>{x.budget ? 'Change budget' : 'Set a budget'}</button>}>
       <div className="meter"><div><strong>{about(x.spent)}</strong> {x.budget ? `of ${about(x.budget.amount)}` : 'spent'}</div>
         {x.budget && <><Bar part={x.spent / Number(x.budget.amount)} over={left < 0} /><small className={left < 0 ? 'bad' : undefined}>{words}</small></>}</div>
-      {at.open && <Limit name="" now={x.budget} act={act} close={at.close} keys={at.keys} />}
-      {(x.spent > 0 || x.saved > 0 || x.earned > 0) && <Stats of={[[x.days ? 'A day so far' : 'A day', x.spent > 0 && about(x.spent / today)], ['Saved', x.saved > 0 && about(x.saved)], ['Received', x.earned > 0 && about(x.earned)]]} />}
+      {month && at.open && <Limit name="" now={x.budget} act={act} close={at.close} keys={at.keys} />}
+      {of.length > 0 && <Stats of={of} />}
+      {(x.back > 0 || x.cash > 0) && <small>{[x.back > 0 && 'What friends and shops paid back', x.cash > 0 && 'cash you took out'].filter(Boolean).join(' and ').replace(/^c/, 'C')} {x.back > 0 && x.cash > 0 ? 'aren’t' : 'isn’t'} counted as {x.back > 0 ? 'received or spent' : 'spent'}.</small>}
+      {!month && x.rows.length === 0 && <p className="none">Nothing here{period.startsWith(d.slice(0, 4)) ? ' yet' : ''}.</p>}
     </Panel>
   );
 }
 
-function Purse({ c, act, on, toggle }) {
+function Purse({ c, act, on, toggle, whole }) {
   const at = useOpen(), left = c.budget ? Math.round(c.budget.amount) - Math.round(c.amount) : 0, over = left < 0;
-  const words = !c.budget ? `${Math.round(c.share * 100) || 'Under 1'}% of the month` : over ? `${about(-left)} over ${about(c.budget.amount)}` : `${about(left)} left of ${about(c.budget.amount)}`;
+  const words = !c.budget ? `${Math.round(c.share * 100) || 'Under 1'}% of the ${whole}` : over ? `${about(-left)} over ${about(c.budget.amount)}` : `${about(left)} left of ${about(c.budget.amount)}`;
   return (
     <li className="purse">
       <button className="entry" aria-pressed={on} onClick={toggle}><b>{cap(c.name)}</b><strong>{about(c.amount)}</strong><Bar part={c.budget ? c.amount / Number(c.budget.amount) : c.share} over={over} plain={!c.budget} /><small className={over ? 'bad' : undefined}>{words}</small></button>
-      <button className="quiet" aria-label={`${c.budget ? 'Change' : 'Set'} the ${c.name} budget`} {...at.button}>Budget</button>
+      {whole === 'month' && <button className="quiet" aria-label={`${c.budget ? 'Change' : 'Set'} the ${c.name} budget`} {...at.button}>Budget</button>}
       {at.open && <Limit name={c.name} now={c.budget} act={act} close={at.close} keys={at.keys} />}
     </li>
   );
 }
 
-const Months = ({ six, month, go }) => {
-  const top = Math.max(...six.map((m) => m.spent));
-  if (!top) return <Panel title="Last 6 months"><p className="none">Each month gets a bar here once you’ve logged something.</p></Panel>;
+const DRAWN = { bank: 'M4 9.5h16L12 4zM6.5 9.5V17M12 9.5V17M17.5 9.5V17M4 20h16', shop: 'M4 5.5h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zM3.5 7l8.5 6.5L20.5 7' };
+/** On everything that nobody typed: the bank told of it, or an email. */
+const Mailed = ({ of }) => <><svg className="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d={DRAWN[of] ?? DRAWN.shop} /></svg><span className="only-heard">{of === 'bank' ? 'From your bank. ' : 'From email. '}</span></>;
+
+const low = (s) => String(s ?? '').trim().toLowerCase();
+const INCOME = ['salary', 'family', 'friends', 'refund', 'cashback', 'interest', 'other'], SAVING = ['invest', 'deposit', 'other'];
+const alikeAs = (m) => (x) => x.id === m.id || (Boolean(m.merchant) && x.merchant?.toLowerCase() === m.merchant.toLowerCase() && x.kind === m.kind && low(x.category) === low(m.category));
+/** One tap puts a payment somewhere else, with all others of that shop that were in the same place, or only this one. */
+function Fix({ m, money, names, fix }) {
+  const like = money.filter(alikeAs(m)).length, [all, setAll] = useState(!m.note), more = useOpen(), [busy, once] = useOnce(), now = categoryOf(m), list = m.kind === 'spend' ? names : m.kind === 'income' ? INCOME : SAVING, first = list.slice(0, 6), others = list.slice(6);
+  const chip = (c) => <button key={c} type="button" className="chip" aria-pressed={c === now} aria-busy={busy} onClick={() => c !== now && once(() => fix(m, c, like > 1 && all))}>{cap(c)}</button>;
   return (
-    <Panel title="Last 6 months">
-      <ol className="months">{six.map((m) => <li key={m.month}><button aria-pressed={m.month === month} aria-label={`${named(m.month)}, ${about(m.spent)} spent`} title={`${named(m.month)}: ${about(m.spent)}`} onClick={() => go(m.month)}><b>{short(m.spent)}</b><i style={{ height: `${(m.spent / top) * 104}px` }} /><span>{named(m.month, { month: 'short' })}</span></button></li>)}</ol>
-      <details><summary>Show as a table</summary><div className="sums"><table><thead><tr><th>Month</th><th>Spent</th><th>Saved</th><th>Received</th></tr></thead><tbody>{[...six].reverse().map((m) => <tr key={m.month}><td>{named(m.month, { month: 'short' })}</td><td>{about(m.spent)}</td><td>{about(m.saved)}</td><td>{about(m.earned)}</td></tr>)}</tbody></table></div></details>
-    </Panel>
+    <div className="fix" role="group" aria-label={`Category of ${m.merchant || m.note || rupees(m.amount)}`}>
+      {like > 1 && <div className="which-ones"><button type="button" className="chip" aria-pressed={all} onClick={() => setAll(true)}>All {like} to {m.merchant}</button><button type="button" className="chip" aria-pressed={!all} onClick={() => setAll(false)}>Only this one</button></div>}
+      <div className="choices">{first.map(chip)}{!first.includes(now) && others.includes(now) && !more.open && chip(now)}<button type="button" className="chip" {...more.button}>More</button></div>
+      {more.open && <div className="choices" onKeyDown={more.keys}>{others.map(chip)}<form onSubmit={(e) => { e.preventDefault(); const c = clean(new FormData(e.currentTarget).get('category')); if (c && c !== now) once(() => fix(m, c, like > 1 && all)); }}><input name="category" aria-label="New category" placeholder="New category" required maxLength={40} autoComplete="off" /><button aria-busy={busy}>Save</button></form></div>}
+    </div>
   );
-};
+}
 
-/** On everything that came from email. */
-const Mailed = () => <><svg className="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zM3.5 7l8.5 6.5L20.5 7" /></svg><span className="only-heard">From email. </span></>;
-
-/** One entry. Tapping it opens it for changes. */
-function Entry({ m, act, d }) {
-  const at = useOpen(), [busy, once] = useOnce(), c = categoryOf(m), shop = m.merchant ?? '', kind = m.kind === 'spend' ? '' : m.kind === 'save' ? 'Saved' : 'Received', name = m.note || shop || (unsorted(m) ? NAMELESS : kind && !m.category ? kind : cap(c)), low = name.toLowerCase();
-  const more = [kind !== name && kind, shop.toLowerCase() !== low && shop, unsorted(m) ? 'Not sorted yet' : m.category && c !== low && cap(c)].filter(Boolean).join(', ');
+/** The rest of an entry: its note, amount, day and type. It starts closed every time the entry is opened. */
+function Change({ m, act, d, close }) {
+  const full = useOpen(), [busy, once] = useOnce();
   const save = (e) => {
-    e.preventDefault(); const form = e.currentTarget, filled = () => [...new FormData(form).values()].join('\n'), sent = filled(), v = changed(form), row = { ...v, ...('amount' in v && { amount: Number(v.amount) }) }, group = 'category' in v ? clean(v.category) : m.category;
+    e.preventDefault(); const form = e.currentTarget, filled = () => [...new FormData(form).values()].join('\n'), sent = filled(), v = changed(form), row = { ...v, ...('amount' in v && { amount: Number(v.amount) }) };
     // Without a category, what came from email waits to be sorted.
-    if ('category' in v || ('kind' in v && !group)) row.category = group || ((v.kind ?? m.kind) === 'spend' && !m.source ? 'other' : '');
+    if ('kind' in v && !m.category) row.category = v.kind === 'spend' && !m.source ? 'other' : '';
     // What was typed while this was saved isn't saved yet, so the form stays open with it.
-    once(async () => { if (await act(async () => { if (Object.keys(row).length) await edit('money', m.id, row); }, 'Saved') && filled() === sent) at.close(); });
+    once(async () => { if (await act(async () => { if (Object.keys(row).length) await edit('money', m.id, row); }, 'Saved') && filled() === sent) close(); });
   };
   return (
-    <li className="paid">
-      <button className="entry" {...at.button}><span><b>{name}</b>{m.source ? <small className="mailed"><Mailed /><span>{more}</span></small> : <small>{more}</small>}</span><strong>{m.kind === 'income' && '+'}{rupees(m.amount)}</strong><Icon of="next" size={16} /></button>
-      {at.open && <form onSubmit={save} onKeyDown={at.keys} ref={settle}>
+    <>
+      {!full.open && <button type="button" className="link" {...full.button}>Change the note, day or amount</button>}
+      {full.open && <form onSubmit={save} ref={settle}>
         <label className="long"><span>Note</span><input name="note" maxLength={1000} autoComplete="off" defaultValue={m.note} /></label>
         <label><span>Rupees</span><input name="amount" type="number" inputMode="decimal" min="0.01" max="9999999" step="any" required defaultValue={Number(m.amount)} /></label>
-        <label><span>Category</span><input name="category" list={NAMES} maxLength={40} autoComplete="off" defaultValue={m.category} /></label>
         <label><span>Day</span><input name="day" type="date" max={m.day > d ? m.day : d} required defaultValue={m.day} /></label>
-        <label><span>Type</span><select name="kind" defaultValue={m.kind}>{TYPES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-        {shop && m.kind === 'spend' && <small className="long">If you change the category, {shop} goes there from now on.</small>}
-        <div className="step"><button className="solid" aria-busy={busy}>Save</button><button type="button" className="bad" aria-busy={busy} onClick={() => once(() => act(() => remove('money', m.id), 'Deleted. Undo it in Setup.'))}>Delete</button><button type="button" className="quiet" onClick={at.close}>Cancel</button></div>
+        <label className="long"><span>Type</span><select name="kind" defaultValue={m.kind}>{TYPES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+        <div className="step"><button className="solid" aria-busy={busy}>Save</button><button type="button" className="bad" aria-busy={busy} onClick={() => once(() => act(() => remove('money', m.id), 'Deleted. Undo it in Setup.'))}>Delete</button><button type="button" className="quiet" onClick={close}>Cancel</button></div>
       </form>}
+    </>
+  );
+}
+
+/** One entry. Tapping it opens it for changes. */
+function Entry({ m, act, d, money, names, fix }) {
+  const at = useOpen(), c = categoryOf(m), shop = m.merchant ?? '', kind = m.kind === 'spend' ? '' : m.kind === 'save' ? 'Saved' : 'Received', name = m.note || shop || (unsorted(m) ? NAMELESS : kind && !m.category ? kind : cap(c)), own = low(name);
+  const more = [kind !== name && kind, low(shop) !== own && shop, unsorted(m) ? 'Not sorted yet' : m.category && c !== own && cap(c)].filter(Boolean).join(', ');
+  return (
+    <li className="paid">
+      <button className="entry" {...at.button}><span><b>{name}</b>{m.source ? <small className="mailed"><Mailed of={m.source} /><span>{more}</span></small> : <small>{more}</small>}</span><strong>{m.kind === 'income' && '+'}{rupees(m.amount)}</strong><Icon of="next" size={16} /></button>
+      {at.open && <div className="opened" onKeyDown={at.keys}><Fix m={m} money={money} names={names} fix={fix} />
+        <Change m={m} act={act} d={d} close={at.close} />
+      </div>}
     </li>
   );
 }
 
-const LONG = 40;
-function Entries({ rows, all, month, only, clear, act, d, at }) {
-  const [more, setMore] = useState(false), list = [...rows].sort(latest), days = [...new Set((more ? list : list.slice(0, LONG)).map((m) => m.day))];
-  const save = () => { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([csv(all)], { type: 'text/csv;charset=utf-8' })); a.href = url; a.download = `money-${month}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+const LONG = 40, REST = 200;
+/** What the list shows besides its stretch of time: a category, a shop, one repeating payment, a sort of money, or what was typed into the search. */
+function Entries({ rows, money, month, name, only, clear, act, d, at, names, fix, done, undo, what, setWhat, typed, setTyped }) {
+  const [most, setMost] = useState(LONG), found = typed.trim() ? sortOf(search(money, typed), what) : sortOf(rows, what), list = [...found].sort(latest), spent = sums(found).spent, came = sums(found), back = useRef(null), [busy, once] = useOnce();
+  const shown = list.slice(0, most), days = new Map(); shown.forEach((m) => days.set(m.day, [...(days.get(m.day) ?? []), m]));
+  // A day that is only half shown gets its sum from the whole of it.
+  const out = new Map(); list.forEach((m) => { if (sortOf([m], 'spend').length) out.set(m.day, (out.get(m.day) ?? 0) + Math.round(Number(m.amount) * 100)); });
+  const save = () => { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([csv(found)], { type: 'text/csv;charset=utf-8' })); a.href = url; a.download = `money-${typed.trim() ? 'search' : month}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+  useEffect(() => { if (done && document.activeElement === document.body) back.current?.focus({ preventScroll: true }); }, [done]);
+  const total = [spent > 0 && `${about(spent)} spent`, came.earned > 0 && `${about(came.earned)} received`, came.back > 0 && `${about(came.back)} paid back`, came.saved > 0 && `${about(came.saved)} saved`, came.cash > 0 && `${about(came.cash)} in cash`].filter(Boolean).join(', '), title = typed.trim() ? `“${typed.trim()}”` : only ?? 'Payments', sorts = SHOW.filter(([k]) => !k || k === what || sortOf(typed.trim() ? search(money, typed) : rows, k).length);
   return (
-    <section className="panel ledger" ref={at} aria-label="Entries">
-      <header><h2 aria-live="polite">{only ? `${cap(only)}, ${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}` : 'Entries'}</h2><div className="step">{only && <button onClick={clear}>Show all</button>}{all.length > 0 && <button className="quiet" onClick={save}>Download CSV</button>}</div></header>
-      {rows.length === 0 && <p className="none">{only ? `Nothing spent on ${only} in ${named(month, { month: 'long' })}.` : month === d.slice(0, 7) ? 'Nothing logged this month. Type it above, or text Jarvis “spent 250 on lunch”.' : `Nothing logged in ${named(month)}.`}</p>}
-      {days.map((x) => { const mine = list.filter((m) => m.day === x), out = mine.filter((m) => m.kind === 'spend'); return (
-        <section key={x} className="on-day"><h3><span>{when(x, d)}</span>{out.length > 0 && <small>{rupees(out.reduce((n, m) => n + Number(m.amount), 0))} spent</small>}</h3>
-          <ul className="list">{mine.map((m) => <Entry key={m.id} m={m} act={act} d={d} />)}</ul></section>); })}
-      {!more && days.length < new Set(list.map((m) => m.day)).size && <button onClick={() => setMore(true)}>Show all {list.length}</button>}
+    <section className="panel ledger" ref={at} aria-label="Payments">
+      <header><h2 aria-live="polite">{title}<small>{[typed.trim() ? 'all of it' : name, found.length === 1 ? '1 payment' : `${found.length.toLocaleString('en-IN')} payments`, total].filter(Boolean).join(', ')}</small></h2><div className="step">{only && !typed.trim() && <button onClick={clear}>Show all</button>}{found.length > 0 && <button className="quiet" onClick={save}>Download CSV</button>}</div></header>
+      <input type="search" className="find" aria-label="Search all payments" placeholder="Search a name, note, category or amount" value={typed} onChange={(e) => { setTyped(e.target.value); setMost(LONG); }} autoComplete="off" enterKeyHint="search" />
+      {sorts.length > 2 && <div className="choices sorts-of" role="group" aria-label="Show">{sorts.map(([k, t]) => <button key={k} type="button" className="chip" aria-pressed={what === k} onClick={() => { setWhat(k); setMost(LONG); }}>{t}</button>)}</div>}
+      {found.length === 0 && <p className="none">{typed.trim() ? 'No payment fits that.' : only ? `Nothing here in ${name}.` : month === d.slice(0, 7) ? 'Nothing logged this month. Type it above, or text Jarvis “spent 250 on lunch”.' : `Nothing logged in ${name}.`}</p>}
+      {[...days].map(([x, mine]) => (
+        <section key={x} className="on-day"><h3><span>{when(x, d)}{x.slice(0, 4) !== d.slice(0, 4) && ` ${x.slice(0, 4)}`}</span>{out.has(x) && <small>{rupees(out.get(x) / 100)} spent</small>}</h3>
+          <ul className="list">{mine.map((m) => <Entry key={m.id} m={m} act={act} d={d} money={money} names={names} fix={fix} />)}</ul></section>))}
+      {list.length > most && <button onClick={() => setMost(most + REST)}>Show {list.length - most > REST ? `${REST} more of ${list.length.toLocaleString('en-IN')}` : `all ${list.length.toLocaleString('en-IN')}`}</button>}
+      <div role="status" className={done ? 'told' : 'only-heard'}>{done && <><span>{done.text}</span>{done.back && <button type="button" className="link" ref={back} aria-busy={busy} onClick={() => once(undo)}>Undo</button>}</>}</div>
     </section>
   );
 }
 
+const rule = (shop) => (shop ? one('merchants', { name: shop }) : null);
+/** Puts many payments under a category at once. An address has room for about a hundred of them. */
+const putUnder = async (ids, category) => { for (let i = 0; i < ids.length; i += 100) { const { error } = await db.from('money').update({ category }).in('id', ids.slice(i, i + 100)); if (error) throw new Error(plain(error.message)); } };
+/** Gives a shop the rule back that it had before, or none. */
+const putRule = async (shop, was) => { const now = await rule(shop); if (!now || (was && was.category === now.category && was.chosen === now.chosen)) return; await (was ? edit('merchants', now.id, { category: was.category, chosen: was.chosen }) : remove('merchants', now.id)); };
+
 export function Money({ h, act, d }) {
-  const now = d.slice(0, 7), oldest = monthBefore(shift(d, -400).slice(0, 7), -1), [chosen, setChosen] = useState(null), month = chosen?.on === now ? chosen.month : now, [only, setOnly] = useState(null), ledger = useRef(null);
-  const x = monthOf(h.money, h.budgets, month, d), used = new Map(); h.money.forEach((m) => m.kind === 'spend' && used.set(categoryOf(m), (used.get(categoryOf(m)) ?? 0) + 1));
+  const now = d.slice(0, 7), from = since(d), oldest = monthBefore(from.slice(0, 7), from.endsWith('-01') ? 0 : -1), [chosen, setChosen] = useState(null), period = chosen?.on === now ? chosen.period : now, [filter, setFilter] = useState(null), [what, setWhat] = useState(''), [typed, setTyped] = useState(''), [done, setDone] = useState(null), ledger = useRef(null), budget = useOpen();
+  const kind = kindOf(period), month = kind === 'month' ? period : now, inside = useMemo(() => rowsIn(h.money, period), [h.money, period]), x = kind === 'month' ? monthOf(h.money, h.budgets, period, d) : partOf(inside), mine = period === now ? x : monthOf(h.money, h.budgets, now, d), used = new Map(); h.money.forEach((m) => m.kind === 'spend' && used.set(categoryOf(m), (used.get(categoryOf(m)) ?? 0) + 1));
+  const year = useMemo(() => yearOf(h.money, yearOfPeriod(period), d), [h.money, period, d]), thisYear = useMemo(() => yearOf(h.money, yearFrom(d), d), [h.money, d]), repeats = useMemo(() => repeating(h.money, d), [h.money, d]), shops = useMemo(() => topShops(inside), [inside]);
   const names = [...new Set([...[...used].sort((a, b) => b[1] - a[1]).map(([c]) => c), ...h.budgets.map((b) => b.category), ...CATEGORIES])].filter((c) => c && c !== 'other').concat('other');
-  const go = (m) => { setChosen({ on: now, month: m }); setOnly(null); }, open = x.cats.some((c) => c.name === only) ? only : null;
-  const pick = (c) => { if (c === open) { setOnly(null); return; } setOnly(c); requestAnimationFrame(() => { const r = ledger.current?.getBoundingClientRect(); if (r && (r.top > innerHeight - 160 || r.top < 0)) ledger.current.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }); };
-  const free = names.filter((c) => !x.cats.some((y) => y.name === c));
+  const show = () => requestAnimationFrame(() => { const r = ledger.current?.getBoundingClientRect(); if (r && (r.top > innerHeight - 160 || r.top < 0)) ledger.current.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
+  const clear = () => { setFilter(null); setWhat(''); setTyped(''); }, turn = (p) => { setChosen({ on: now, period: p }); clear(); }, go = (p) => { turn(p); show(); };
+  const pick = (f) => { if (filter && filter.by === f.by && filter.key === f.key) { setFilter(null); return; } setTyped(''); setWhat(''); setFilter(f); show(); };
+  const tell = (to) => { if (to === 'month') { go(now); return; } turn(`${yearFrom(d)}-fy`); setWhat('save'); show(); };
+  const fits = { category: (m) => m.kind === 'spend' && categoryOf(m) === filter?.key, shop: (m) => low(m.merchant) === filter?.key, repeat: (m) => filter?.ids.includes(m.id) }[filter?.by], rows = !filter ? inside : (filter.by === 'repeat' ? h.money : inside).filter(fits);
+  // A payment that goes somewhere else teaches the database about its shop. When only one was meant, the shop keeps the rule it had.
+  const fix = async (m, category, all) => {
+    const like = h.money.filter(alikeAs(m)), single = like.length > 1 && !all, ids = all ? like.map((y) => y.id) : [m.id], shop = low(m.merchant); let before, kept = false;
+    // What still waits to be sorted from that shop is sorted along with it by the database, so undoing has to know about it.
+    const waits = h.money.filter((y) => shop && low(y.merchant) === shop && unsorted(y) && !ids.includes(y.id)).map((y) => y.id);
+    if (!await act(async () => { before = await rule(shop); await putUnder(ids, category); if (shop && single) { await putRule(shop, before); await putUnder(waits, ''); } else kept = m.kind === 'spend' && await keeps(m, category); })) return;
+    setDone({ text: `${all ? `All ${ids.length} payments to ${m.merchant} are` : `${single ? 'Only this payment to ' : ''}${m.merchant || rupees(m.amount)} is`} under ${category} now${kept ? ', and later ones will be too' : ''}.`, back: async () => { await putUnder(ids, m.category); await putUnder(waits, ''); if (shop) await putRule(shop, before); } });
+  };
+  const undo = async () => { if (await act(done.back)) setDone({ text: 'Undone.' }); };
+  const free = names.filter((c) => !x.cats.some((y) => y.name === c)), before = step(period, -1), after = step(period, 1), first = kind === 'month' ? before < oldest : yearOfPeriod(before) < yearFrom(from), last = !begun(after, d);
   // Until the mails are connected, and when they have stopped coming in, that is the first thing to do here. It keeps its place for this visit, so it doesn't jump away at the last step.
   const [start] = useState(() => !(h.at - Date.parse(keysOf(h.devices)[0]?.last_used) < HOUR)), mails = <Mails h={h} act={act} d={d} />;
+  const label = periodName(period), whole = kind === 'month' ? 'month' : kind;
   return (
     <>
-      <Top title="Money"><div className="step which"><button className="round" aria-label="Month before" disabled={month <= oldest} onClick={() => go(monthBefore(month))}><Icon of="back" /></button><strong aria-live="polite">{named(month, { month: 'short', year: 'numeric' })}</strong><button className="round" aria-label="Month after" disabled={month >= now} onClick={() => go(monthBefore(month, -1))}><Icon of="next" /></button></div></Top>
+      <Top title="Money"><div className="step which"><button className="round" aria-label={`${cap(whole)} before`} disabled={first} onClick={() => turn(before)}><Icon of="back" /></button><strong aria-live="polite">{label}</strong><button className="round" aria-label={`${cap(whole)} after`} disabled={last} onClick={() => turn(after)}><Icon of="next" /></button></div></Top>
+      <Now x={mine} money={h.money} year={thisYear} d={d} go={tell} budget={budget} />
+      {budget.open && <section className="panel now-budget"><Limit name="" now={mine.budget} act={act} close={budget.close} keys={budget.keys} /></section>}
       <Quick h={h} act={act} d={d} names={names} month={month} />
       {start && mails}
       <ToSort money={h.money} names={names} act={act} d={d} />
       <datalist id={NAMES}>{names.map((c) => <option key={c} value={c} />)}</datalist>
       <div className="grid">
-        <div className="stacked"><Month key={month} x={x} title={month === now ? 'This month' : named(month, { month: 'long' })} act={act} today={month === now ? Number(d.slice(8)) : new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate()} />
-          <Months six={lastMonths(h.money, now)} month={month} go={go} />{!start && mails}</div>
-        <Panel title="Where it went">
-          {x.cats.length === 0 ? <p className="none">Categories appear once you’ve logged something.</p> : <ul className="list">{x.cats.map((c) => <Purse key={c.name} c={c} act={act} on={c.name === open} toggle={() => pick(c.name)} />)}</ul>}
-          <details><summary>Budget for a category</summary><Form fields={[['category', 'Category', 'text', { list: NAMES, required: true, maxLength: 40, placeholder: free[0] }], ['amount', 'Rupees a month', 'number', { required: true, min: 1, max: 9999999 }]]} go={(v) => act(() => put('budgets', { category: clean(v.category), amount: v.amount }, 'category'), 'Budget saved')} label="Save budget" /></details>
-        </Panel>
-        <Entries key={`${month}${open}`} at={ledger} rows={open ? x.rows.filter((m) => m.kind === 'spend' && categoryOf(m) === open) : x.rows} all={x.rows} month={month} only={open} clear={() => setOnly(null)} act={act} d={d} />
+        <div className="stacked">
+          <Panel title="Where it went" side={<small>{label}</small>}>
+            {x.cats.length === 0 ? <p className="none">Categories appear once you’ve logged something.</p> : <ul className="list">{x.cats.map((c) => <Purse key={c.name} c={c} act={act} whole={whole} on={filter?.by === 'category' && c.name === filter.key} toggle={() => pick({ by: 'category', key: c.name, name: cap(c.name) })} />)}</ul>}
+            {kind === 'month' && <details><summary>Budget for a category</summary><Form fields={[['category', 'Category', 'text', { list: NAMES, required: true, maxLength: 40, placeholder: free[0] }], ['amount', 'Rupees a month', 'number', { required: true, min: 1, max: 9999999 }]]} go={(v) => act(() => put('budgets', { category: clean(v.category), amount: v.amount }, 'category'), 'Budget saved')} label="Save budget" /></details>}
+          </Panel>
+          <Period key={period} x={x} period={period} title={period === now ? 'This month' : soFar(period, d)} act={act} d={d} today={month === now ? Number(d.slice(8)) : new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate()} />
+        </div>
+        <div className="stacked">
+          <Year y={year} money={h.money} d={d} period={period} go={go} turn={(n) => turn(`${year.year + n}-fy`)} />
+          <Shops list={shops} name={label} on={filter?.by === 'shop' ? filter.key : null} pick={(s) => pick({ by: 'shop', key: s.key, name: s.name })} />
+          <Repeats list={repeats} d={d} on={filter?.by === 'repeat' ? filter.key : null} pick={(r) => pick({ by: 'repeat', key: r.key, ids: r.ids, name: r.name })} />
+          {!start && mails}
+        </div>
+        <Entries key={`${period}${filter?.by}${filter?.key}`} at={ledger} rows={rows} money={h.money} month={period} name={filter?.by === 'repeat' ? '' : label} only={filter?.name} clear={clear} act={act} d={d} names={names} fix={fix} done={done} undo={undo} what={what} setWhat={setWhat} typed={typed} setTyped={setTyped} />
       </div>
     </>
   );

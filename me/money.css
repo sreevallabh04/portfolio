@@ -33,16 +33,46 @@ span.track { display: block; }
 .purse .entry[aria-pressed='true'], .purse .entry[aria-pressed='true']:hover { background: rgba(52, 211, 153, 0.16); }
 .purse > form { grid-column: 1 / -1; padding: 4px 0 14px; }
 
-.months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-inline: -4px; }
-.months button { width: 100%; min-height: 164px; padding: 8px 0 4px; display: grid; justify-items: center; justify-content: stretch; align-content: end; gap: 0; background: none; font-weight: 400; }
-.months b { font-size: 13px; font-variant-numeric: tabular-nums; margin-bottom: 4px; }
-.months i { width: min(24px, 52%); min-height: 1px; border-radius: 4px 4px 0 0; background: #2f7f74; }
-.months span { width: 100%; padding-top: 6px; border-top: 1px solid var(--edge); font-size: 13px; color: var(--soft); text-align: center; }
-.months [aria-pressed='true'] i { background: var(--mint); }
-.months [aria-pressed='true'] span { color: var(--mint); font-weight: 600; }
+/* The three numbers this page is for. Each is a button. The sizes this part adds are here, so a new design changes them in one place. */
+.money { --m-gap: 16px; --m-tight: 6px; --m-bars: 100px; --m-out: cubic-bezier(0.165, 0.84, 0.44, 1); }
+.money .now-money { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; padding: var(--m-tight); margin-bottom: var(--m-gap); }
+.now-money .tell { display: grid; justify-content: stretch; justify-items: start; align-content: start; gap: 2px; padding: 12px; border-radius: 14px; background: none; text-align: left; font-weight: 400; }
+.now-money .tell > * { max-width: 100%; overflow-wrap: anywhere; }
+.now-money .tell span { color: var(--soft); font-size: 14px; }
+.now-money .tell strong { font-size: 26px; line-height: 1.2; font-weight: 350; letter-spacing: -0.01em; }
+.now-money .tell strong span { color: inherit; font-size: inherit; }
+.now-money .tell:first-child { grid-column: 1 / -1; }
+.now-money .tell:first-child strong { font-size: 40px; }
+.money .now-budget { max-width: 720px; margin-bottom: var(--m-gap); }
+
+/* A financial year. Every month is a button, and the three of a quarter stand above theirs. */
+.year .whole { grid-template-columns: minmax(0, 1fr) auto; margin: 0 -10px; padding: 8px 10px; width: calc(100% + 20px); }
+.year .whole strong { font-size: 22px; font-weight: 400; }
+.year .entry[aria-pressed='true'], .shops .entry[aria-pressed='true'] { background: rgba(52, 211, 153, 0.16); }
+.twelve { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; }
+.twelve button { width: 100%; min-height: calc(var(--m-bars) + 62px); padding: 8px 0 4px; display: grid; justify-items: center; justify-content: stretch; align-content: end; gap: 0; border-radius: 10px; background: none; font-weight: 400; }
+.twelve b { margin-bottom: 4px; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.twelve i { width: min(22px, 60%); min-height: 1px; border-radius: 4px 4px 0 0; background: #2f7f74; }
+.twelve .none i { height: 22px !important; border: 1px dashed var(--soft); border-bottom: 0; background: none; }
+.twelve span { width: 100%; padding-top: 6px; border-top: 1px solid var(--edge); font-size: 12px; color: var(--soft); text-align: center; }
+.twelve [aria-pressed='true'] i { background: var(--mint); }
+.twelve [aria-pressed='true'] span { color: var(--mint); font-weight: 600; }
+.quarters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--m-tight); }
+.quarters button { width: 100%; min-height: 48px; display: grid; gap: 0; padding: 4px; font-weight: 500; }
+.quarters small { font-size: 13px; }
+.quarters b { font-variant-numeric: tabular-nums; }
+.quarters [aria-pressed='true'] { background: rgba(52, 211, 153, 0.2); color: var(--mint); }
+.year .sum th, .year .sum td { font-weight: 650; color: var(--ink); }
+
+.shops .entry { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 10px; margin: 0 -10px; width: calc(100% + 20px); }
+.shops li + li { border-top: 1px solid var(--line); }
+.shops .entry .track, .shops .entry small { grid-column: 1 / -1; }
+.shops .stopped b, .shops .stopped strong { color: var(--soft); }
 
 /* Exact amounts, so a very large one scrolls inside its card instead of being shortened. */
 .sums { overflow-x: auto; }
+.sums th, .sums td { white-space: nowrap; }
+.sums td[colspan] { color: var(--soft); }
 .sums th:not(:first-child), .sums td:not(:first-child) { text-align: right; padding-left: 10px; }
 @media (max-width: 400px) { .sums table { font-size: 14px; } .paid input[type='date'] { padding: 0 8px; } }
 
@@ -80,7 +110,17 @@ span.track { display: block; }
 .paid .entry { grid-template-columns: minmax(0, 1fr) auto 16px; }
 .paid .mailed { display: flex; gap: 6px; }
 .mailed .icon { margin-top: 2px; }
-.paid > form, .topic form { padding: 4px 0 14px; }
+.topic form, .opened form { padding: 4px 0 0; }
+.opened { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 4px; padding: 0 0 14px; }
+.opened > * { width: 100%; }
+.opened > .link { width: auto; }
+.which-ones { display: flex; flex-wrap: wrap; gap: var(--m-tight); }
+.which-ones .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.choices .chip[aria-pressed='true'] { background: rgba(94, 234, 212, 0.18); color: var(--mint); }
+.money .ledger h2 small { margin-top: 2px; white-space: normal; }
+.ledger > header h2 { min-width: 0; overflow-wrap: anywhere; }
+.money .ledger .find { max-width: 520px; }
+.sorts-of { margin-top: 0; }
 /* Words need the whole width of a card, numbers and days don't. */
 .panel form .long, .topic form label:has([type='text']), .wait-list form label:has([type='text']) { grid-column: 1 / -1; }
 
@@ -105,3 +145,13 @@ span.track { display: block; }
 @media (min-width: 900px) { .told { bottom: 0; } .narrow { display: none; } }
 @media (min-width: 1176px) { .ledger { grid-column: auto; } }
 @media (hover: hover) { .entry[aria-expanded]:hover:not(:disabled) { background: none; } .entry[aria-expanded]:hover > .icon { color: var(--mint); } }
+@media (min-width: 640px) { .money .now-money { grid-template-columns: 1.2fr 1fr 1fr; } .now-money .tell:first-child { grid-column: auto; } .now-money .tell strong, .now-money .tell:first-child strong { font-size: clamp(28px, 3vw, 38px); } .now-money .tell { padding: 14px 16px; } }
+@media (hover: hover) { .now-money .tell:hover, .twelve button:hover:not(:disabled), .shops .entry:hover { background: var(--fill); } }
+
+/* The numbers can be read at once. The bars grow and the rows rise beneath them, and all of it is over in half a second. */
+@media (prefers-reduced-motion: no-preference) {
+  .money .twelve i { transform-origin: bottom; animation: money-grow 380ms var(--m-out) backwards; animation-delay: calc(var(--i, 0) * 22ms); }
+  .money .shops li { animation: money-rise 240ms var(--m-out) backwards; animation-delay: calc(min(var(--i, 0), 8) * 30ms); }
+}
+@keyframes money-grow { from { transform: scaleY(0.1); } }
+@keyframes money-rise { from { opacity: 0.35; transform: translateY(8px); } }

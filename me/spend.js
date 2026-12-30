@@ -16,10 +16,12 @@ const KINDS = {
   fun: 'fun movie cinema pvr cricket concert game party trip netflix spotify hotstar youtube pub bowling',
   learning: 'learning course udemy coursera kindle workshop conference stationery',
   family: 'family mom mum dad mother father sister brother parents gift donation',
+  friends: 'friends',
 };
 /** Cash taken out. In a note these words mostly say how something was paid, so they only count when nothing else does. */
 const CASH = new Set(['cash', 'atm', 'withdrawal']);
 export const CATEGORIES = [...Object.keys(KINDS), 'cash', 'other'];
+export const cap = (s) => s && s[0].toUpperCase() + s.slice(1);
 const stem = (w) => (w.length > 3 ? w.replace(/s$/, '') : w);
 const KNOWN = new Map(Object.entries(KINDS).flatMap(([k, list]) => list.split(' ').map((w) => [stem(w), k])));
 // In a list of things to do these can be a workout, a person or a plan, so they need a bigger number beside them.
@@ -171,19 +173,29 @@ export const about = (n) => rupees(Math.round(Number(n)));
 /** ₹950, ₹9.4k, ₹12k, ₹1.2L, ₹1Cr: for the top of a narrow bar. */
 export const short = (n) => (n < 999.5 ? about(n) : n < 9950 ? `₹${Math.round(n / 100) / 10}k` : n < 99500 ? `₹${Math.round(n / 1000)}k` : n < 9950000 ? `₹${Math.round(n / 1e4) / 10}L` : `₹${(Math.round(n / 1e6) / 10).toLocaleString('en-IN')}Cr`);
 
-const total = (rows) => Math.round(rows.reduce((n, m) => n + Number(m.amount), 0) * 100) / 100;
+export const total = (rows) => Math.round(rows.reduce((n, m) => n + Number(m.amount), 0) * 100) / 100;
 export const monthBefore = (month, n = 1) => { const [y, m] = month.split('-').map(Number), i = y * 12 + m - 1 - n; return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`; };
 const daysIn = (month) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate();
 
+/** Cash taken out isn't spent yet: it only moved from the bank into a pocket. */
+export const isCash = (m) => m.kind === 'spend' && categoryOf(m) === 'cash';
+const BACK = new Set(['refund', 'friends', 'cashback']);
+/** What a shop or friends gave back. It's no income, and it doesn't make smaller what was spent. */
+export const cameBack = (m) => m.kind === 'income' && BACK.has(categoryOf(m));
+/** What some entries come to. */
+export const sums = (rows) => ({ spent: total(rows.filter((m) => m.kind === 'spend' && !isCash(m))), saved: total(rows.filter((m) => m.kind === 'save')), earned: total(rows.filter((m) => m.kind === 'income' && !cameBack(m))), back: total(rows.filter(cameBack)), cash: total(rows.filter(isCash)) });
+
 /** One month in numbers. `d` is today: the days left and the amount per day only make sense in the running month. */
-export function monthOf(money, budgets, month, d) {
-  const rows = money.filter((m) => m.day.startsWith(month)), spend = rows.filter((m) => m.kind === 'spend'), out = total(spend), limit = new Map(budgets.map((b) => [b.category, b])), all = limit.get('') ?? null;
-  const minus = (b, n) => Math.round((Number(b.amount) - n) * 100) / 100, days = month === d.slice(0, 7) ? daysIn(month) - Number(d.slice(8)) + 1 : 0, left = all ? minus(all, out) : null, by = new Map(budgets.filter((b) => b.category).map((b) => [b.category, []]));
+export const monthOf = (money, budgets, month, d) => partOf(money.filter((m) => m.day.startsWith(month)), budgets, month, d);
+/** The same for any entries. Without a month there are no days left and no amount per day. */
+export function partOf(rows, budgets = [], month = '', d = '') {
+  const spend = rows.filter((m) => m.kind === 'spend' && !isCash(m)), sum = sums(rows), out = sum.spent, limit = new Map(budgets.map((b) => [b.category, b])), all = limit.get('') ?? null;
+  const minus = (b, n) => Math.round((Number(b.amount) - n) * 100) / 100, days = month && month === d.slice(0, 7) ? daysIn(month) - Number(d.slice(8)) + 1 : 0, left = all ? minus(all, out) : null, by = new Map(budgets.filter((b) => b.category).map((b) => [b.category, []]));
   for (const m of spend) { const c = categoryOf(m); if (!by.has(c)) by.set(c, []); by.get(c).push(m); }
   const cats = [...by].map(([name, list]) => { const amount = total(list), budget = limit.get(name) ?? null; return { name, amount, budget, count: list.length, share: out ? amount / out : 0, left: budget ? minus(budget, amount) : null }; }).sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
-  return { rows, spent: out, saved: total(rows.filter((m) => m.kind === 'save')), earned: total(rows.filter((m) => m.kind === 'income')), budget: all, left, days, perDay: left > 0 && days ? left / days : null, cats };
+  return { rows, ...sum, budget: all, left, days, perDay: left > 0 && days ? left / days : null, cats };
 }
-export const lastMonths = (money, month, n = 6) => Array.from({ length: n }, (_, i) => monthBefore(month, n - 1 - i)).map((x) => { const rows = money.filter((m) => m.day.startsWith(x)), of = (k) => total(rows.filter((m) => m.kind === k)); return { month: x, spent: of('spend'), saved: of('save'), earned: of('income') }; });
+export const lastMonths = (money, month, n = 6) => Array.from({ length: n }, (_, i) => monthBefore(month, n - 1 - i)).map((x) => { const { spent, saved, earned } = sums(money.filter((m) => m.day.startsWith(x))); return { month: x, spent, saved, earned }; });
 
 /** Newest first. What came from email knows the moment it was paid, the rest only when it was written down. */
 export const latest = (a, b) => b.day.localeCompare(a.day) || (b.at ?? b.created_at ?? '').localeCompare(a.at ?? a.created_at ?? '') || a.id.localeCompare(b.id);
@@ -229,5 +241,5 @@ export function ago(ms) {
 export function csv(rows) {
   const cell = (v) => { const s = String(v ?? ''), safe = /^\s*[=+\-@]|^[\t\r]/.test(s) ? `'${s}` : s; return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
   const KIND = { spend: 'Spent', save: 'Saved', income: 'Received' };
-  return `\uFEFF${[['Day', 'Type', 'Category', 'Note', 'Rupees', 'Shop or person', 'From email'], ...[...rows].sort((a, b) => a.day.localeCompare(b.day)).map((m) => [m.day, KIND[m.kind], m.category, m.note, Number(m.amount), m.merchant, m.source ? 'Yes' : ''])].map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
+  return `\uFEFF${[['Day', 'Type', 'Category', 'Note', 'Rupees', 'Shop or person', 'Came from'], ...[...rows].sort((a, b) => a.day.localeCompare(b.day)).map((m) => [m.day, KIND[m.kind], m.category, m.note, Number(m.amount), m.merchant, { shop: 'Email', bank: 'Bank' }[m.source] ?? ''])].map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
 }

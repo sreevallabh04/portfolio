@@ -18,7 +18,7 @@ export const pastHref = (name, day) => `#training/${encodeURIComponent(name)}${d
 export const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** A number that counts up when it first shows, and on from the old one when it changes. Half a second, and a screen reader gets the real one at once. */
-function Count({ to, show }) {
+export function Count({ to, show }) {
   const ref = useRef(null), was = useRef(0);
   useLayoutEffect(() => {
     const el = ref.current, from = was.current, say = (v) => { el.textContent = show(v); }; was.current = to;

@@ -183,9 +183,9 @@ test('rupees for people', () => {
 });
 test('a spreadsheet can’t be made to run anything', () => {
   const t = csv([{ day: '2026-12-29', kind: 'spend', category: '=1+1', note: '@SUM(A1), "x"', amount: '250.50' }, { day: '2026-12-01', kind: 'income', category: '', note: ' +91 98', amount: 5 }, { day: '2026-12-02', kind: 'save', category: '-x', note: 'two\nlines', amount: 7 }]);
-  assert.equal(t, '\uFEFFDay,Type,Category,Note,Rupees,Shop or person,From email\r\n2026-12-01,Received,,\' +91 98,5,,\r\n2026-12-02,Saved,\'-x,"two\nlines",7,,\r\n2026-12-29,Spent,\'=1+1,"\'@SUM(A1), ""x""",250.5,,\r\n');
+  assert.equal(t, '\uFEFFDay,Type,Category,Note,Rupees,Shop or person,Came from\r\n2026-12-01,Received,,\' +91 98,5,,\r\n2026-12-02,Saved,\'-x,"two\nlines",7,,\r\n2026-12-29,Spent,\'=1+1,"\'@SUM(A1), ""x""",250.5,,\r\n');
   // A shop picks its own name, so that is not to be trusted either.
   const shop = (merchant, source = 'bank') => csv([{ day: d, kind: 'spend', category: 'food', note: '', amount: 5, merchant, source }]).split('\r\n').slice(1, -1).join('|');
-  assert.deepEqual(['=HYPERLINK("http://x.test","Pay")', '+1', '-1', '@cmd', '\t=1', ' =1', 'Tea, "Sons" & Co', 'Chai Point'].map((x) => shop(x).split(',5,')[1]), ['"\'=HYPERLINK(""http://x.test"",""Pay"")",Yes', '\'+1,Yes', '\'-1,Yes', '\'@cmd,Yes', '\'\t=1,Yes', '\' =1,Yes', '"Tea, ""Sons"" & Co",Yes', 'Chai Point,Yes']);
+  assert.deepEqual(['=HYPERLINK("http://x.test","Pay")', '+1', '-1', '@cmd', '\t=1', ' =1', 'Tea, "Sons" & Co', 'Chai Point'].map((x) => shop(x).split(',5,')[1]), ['"\'=HYPERLINK(""http://x.test"",""Pay"")",Bank', '\'+1,Bank', '\'-1,Bank', '\'@cmd,Bank', '\'\t=1,Bank', '\' =1,Bank', '"Tea, ""Sons"" & Co",Bank', 'Chai Point,Bank']);
   assert.equal(shop('', ''), `${d},Spent,food,,5,,`);
 });
