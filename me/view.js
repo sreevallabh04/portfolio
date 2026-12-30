@@ -267,8 +267,8 @@ function sized(blocks) {
 function time(v, h, d, today) {
   if (v.from) { const a = [v.from, shift(today, -399)].sort().at(-1); return { wanted: between(a, d) + 1, a }; }
   if (v.span) return { wanted: 0, a: v.span === "year" ? `${d.slice(0, 4)}-01-01` : START[v.span](d) };
-  const k = v.show[0], m = metric(k), days = m && !m.food ? daily(m, h).filter((p) => p.x <= d) : [], enough = (n) => days.filter((p) => p.x > shift(d, -n)).length >= 3;
-  let wanted = v.days ?? (k.startsWith(LIFT) || k === "records" ? 180 : v.by === "week" ? 84 : v.by === "month" ? 365 : 30); if (!v.days && days.length && !enough(wanted)) wanted = [30, 90, 180, 365].find((n) => n >= wanted && enough(n)) ?? (enough(400) ? 400 : [wanted, 90, 180, 365, 400].find((n) => n >= wanted && days.at(-1).x > shift(d, -n)) ?? wanted);
+  const k = v.show[0], m = metric(k), days = m ? daily(m, h).filter((p) => p.x <= d) : [], enough = (n) => days.filter((p) => p.x > shift(d, -n)).length >= 3;
+  let wanted = v.days ?? (k.startsWith(LIFT) || k === "records" ? 180 : v.by === "week" ? 84 : v.by === "month" ? 365 : 30); if (m?.food) { if (!v.days && !v.by && !enough(30) && days.some((p) => p.x > shift(d, -60))) wanted = 60; } else if (!v.days && days.length && !enough(wanted)) wanted = [30, 90, 180, 365].find((n) => n >= wanted && enough(n)) ?? (enough(400) ? 400 : [wanted, 90, 180, 365, 400].find((n) => n >= wanted && days.at(-1).x > shift(d, -n)) ?? wanted);
   if (v.by === "week" && wanted % 7 === 0) return { wanted, a: shift(START.week(d), 7 - wanted) };
   if (v.by === "month" && (wanted === 365 || wanted % 30 === 0)) { let s = START.month(d); for (let i = Math.round(wanted / 30.4) - 1; i > 0; i--) s = START.month(shift(s, -1)); return { wanted, a: s }; }
   return { wanted, a: shift(d, 1 - wanted) };
