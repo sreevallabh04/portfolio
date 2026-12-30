@@ -128,8 +128,8 @@ export const load = async () => {
     foods: whole(() => db.from('foods').select('*').gte('day', shift(d, -60)).order('eaten_at')),
     meals: db.from('meals').select('*').order('name'),
     measures: whole(() => db.from('measures').select('*').gte('day', shift(d, -400)).order('day', { ascending: false })),
-    habits: whole(() => db.from('habits').select('*').gte('day', shift(d, -190)).order('day', { ascending: false })),
-    earlier: whole(() => db.from('habits').select('day,habit').lt('day', shift(d, -190))), // only for the days shown up, which never start again
+    habits: whole(() => db.from('habit_days').select('*').gte('day', shift(d, -190)).lte('day', d).order('day', { ascending: false }).order('habit')),
+    earlier: whole(() => db.from('habit_days').select('day,habit').lt('day', shift(d, -190)).order('day').order('habit')), // only for the days shown up, which never start again
     goals: db.from('goals').select('*').order('created_at'),
     items: whole(() => db.from('items').select('*').order('created_at', { ascending: false })),
     money: whole(() => db.from('money').select('*').gte('day', since(d)).order('day', { ascending: false })),

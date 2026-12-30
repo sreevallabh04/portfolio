@@ -91,15 +91,19 @@ function Focus({ day, act, level }) {
   );
 }
 
-export function Today({ h, act, d, tell }) {
+export function Today({ h, act, d, tell, say }) {
   // A day that was picked holds until midnight. After that the page is on the new day by itself.
   const [chosen, setChosen] = useState(null), day = chosen?.on === d ? chosen.day : d, [now, setNow] = useState(nowIs), [pick, setPick] = useState(''), [logging, once] = useOnce();
   useEffect(() => { const t = setInterval(() => setNow(nowIs()), 20000); return () => clearInterval(t); }, []);
   const t = planned(h, day, d), list = agenda(h, day, d), hour = Number(now.slice(0, 2)), part = hour < 5 ? 'night' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+  const up = shown([...h.habits, ...h.earlier]);
   const doing = t.did?.exercises ?? t.exercises, sets = setCount(doing), next = day === d ? list.findIndex((x) => x.time > now) : -2;
   const foods = h.foods.filter((f) => f.day === day), done = Object.fromEntries(h.habits.filter((x) => x.day === day).map((x) => [x.habit, x])), meal = h.meals.find((m) => m.id === pick);
   const eat = (m) => act(() => add('foods', { day, name: m.name, kcal: Math.round(m.kcal), protein: Math.round(m.protein || 0), carbs: Math.round(m.carbs || 0), fat: Math.round(m.fat || 0), source: 'dashboard' }), `${m.name} logged`);
-  const tick = (k, level) => act(() => (done[k]?.level === level ? remove('habits', done[k].id) : put('habits', { day, habit: k, level }, 'day,habit')));
+  // A tick that comes from the log goes when that entry goes, so there's nothing to take away here.
+  const tick = (k, level) => { const was = done[k], set = was && (was.level === level || (was.auto && was.level === 'full'));
+    if (set && !was.id) return say('That tick comes from what you logged. Delete that entry and it goes too.');
+    return act(() => (set ? remove('habits', was.id) : put('habits', { day, habit: k, level }, 'day,habit'))); };
   const of = (kind) => h.measures.find((m) => m.day === day && m.kind === kind);
   // On top of what is there now, which may be more than this page knows about.
   const drink = (ml) => act(async () => { const was = await one('measures', { day, kind: 'water_ml' }); await put('measures', { day, kind: 'water_ml', value: Math.max(0, Number(was?.value ?? 0) + ml) }, 'day,kind'); });
@@ -134,9 +138,9 @@ export function Today({ h, act, d, tell }) {
         </Panel>
         <Glass key={day} saved={Number(of('water_ml')?.value ?? 0)} goal={h.targets.water_ml ?? 3000} drink={drink} />
         <Focus day={day} act={act} level={(on) => h.habits.find((x) => x.day === on && x.habit === 'career')?.level} />
-        <Panel title="Habits" kind="all" side={<small>{shown([...h.habits, ...h.earlier])} days shown up</small>}>
+        <Panel title="Habits" kind="all" side={<small>{up} {up === 1 ? 'day' : 'days'} shown up</small>}>
           <ul className="list">{Object.entries(HABITS).filter(([k]) => k !== 'career' || ![0, 6].includes(weekday(day))).map(([k, [name, full, min]]) => (
-            <li key={k} className={`habit${done[k] ? ' done' : ''}`}><button className="entry" aria-pressed={done[k]?.level === 'full'} onClick={() => tick(k, 'full')}><i className="tick">{done[k] && <Icon of="done" size={16} />}</i><span><b>{name}</b><small>{done[k]?.level === 'minimum' ? min : full}</small></span></button>
+            <li key={k} className={`habit${done[k] ? ' done' : ''}`}><button className="entry" aria-pressed={done[k]?.level === 'full'} onClick={() => tick(k, 'full')}><i className="tick">{done[k] && <Icon of="done" size={16} />}</i><span><b>{name}</b><small>{done[k]?.auto ? 'Ticked from your log' : done[k]?.level === 'minimum' ? min : full}</small></span></button>
               <button className="chip" aria-label={`${name}, minimum`} aria-pressed={done[k]?.level === 'minimum'} onClick={() => tick(k, 'minimum')}>Min</button></li>))}</ul>
         </Panel>
       </div>
