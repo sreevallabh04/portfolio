@@ -32,7 +32,7 @@ export function Year({ y, money, d, period, go, turn }) {
   return (
     <Panel title="Month by month" kind="year" side={(earlier || later) && <div className="step"><button className="round small" aria-label="Year before" disabled={!earlier} onClick={() => turn(-1)}><Icon of="back" size={20} /></button><button className="round small" aria-label="Year after" disabled={!later} onClick={() => turn(1)}><Icon of="next" size={20} /></button></div>}>
       <button className="entry whole" aria-pressed={period === whole} onClick={() => go(whole)}><span><b>{soFar(whole, d)}</b><small>{[y.earned > 0 && `${about(y.earned)} received`, y.back > 0 && `${about(y.back)} paid back`].filter(Boolean).join(', ') || 'Nothing received'}</small></span><strong>{about(y.spent)}</strong></button>
-      <ol className="twelve">{y.months.map((m, i) => {
+      <ol className="year-bars">{y.months.map((m, i) => {
         const says = m.state === 'later' ? 'still to come' : m.state === 'none' ? 'no data' : `${about(m.spent)} spent`;
         return <li key={m.month}><button className={m.state} style={{ '--i': i }} disabled={m.state === 'later'} aria-pressed={m.month === period} aria-label={`${word(m.month, { month: 'long', year: 'numeric' })}, ${says}`} title={`${word(m.month)}: ${says}`} onClick={() => go(m.month)}><b>{m.state === 'known' ? short(m.spent).slice(1) : m.state === 'none' ? '?' : ''}</b><i style={{ height: `${m.state === 'known' ? (m.spent / top) * 100 : 0}px` }} /><span>{word(m.month, { month: 'short' })}</span></button></li>;
       })}</ol>

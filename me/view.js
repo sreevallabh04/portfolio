@@ -139,6 +139,8 @@ export const secret = (v) => [...new Set(v.show.map((k) => (METRICS[k] ?? LISTS[
 /* Working it out */
 const TOGETHER = { sum, avg: mean, max: (l) => Math.max(...l), min: (l) => Math.min(...l), last: (l) => l.at(-1) };
 const round = (n) => Math.round(n * 100) / 100;
+/** The difference between two numbers as they are shown, so that a sentence never disagrees with the numbers in it. */
+const apart = (m, a, b) => { const k = m.write ? 60 : 10 ** (m.digits ?? 1); return Math.abs(Math.round(a * k) - Math.round(b * k)) / k; };
 /** One value for every day that has any, oldest first. */
 function daily(m, h) {
   const by = new Map(); for (const [d, v] of m.of(h)) if (Number.isFinite(v)) by.set(d, [...(by.get(d) ?? []), v]);
@@ -171,17 +173,17 @@ function tell(m, { days, now, was, points, by: unit, goal, when, from, d }) {
   }
   const ys = now.map((p) => p.y), last = now.at(-1), first = now[0];
   if (m.kind === "peak") {
-    const top = m.less ? Math.min(...ys) : Math.max(...ys), pk = now.find((p) => p.y === top), gap = Math.abs(last.y - top), seen = `${many(now.length, m.times ? "day" : "run")}${m.times ? ` with ${name.toLowerCase()}` : ""}`, same = f(last.y) === f(top), ever = days.reduce((b, p) => ((m.less ? p.y < b.y : p.y > b.y) ? p : b)), beaten = f(ever.y) !== f(top);
+    const top = m.less ? Math.min(...ys) : Math.max(...ys), pk = now.find((p) => p.y === top), gap = apart(m, last.y, top), seen = `${many(now.length, m.times ? "day" : "run")}${m.times ? ` with ${name.toLowerCase()}` : ""}`, same = f(last.y) === f(top), ever = days.reduce((b, p) => ((m.less ? p.y < b.y : p.y > b.y) ? p : b)), beaten = f(ever.y) !== f(top);
     const facts = [[title(m.best), f(top), pretty(pk.x)], ["Latest", f(last.y), pretty(last.x)], now.length > 1 && ["First", f(first.y), pretty(first.x)], [m.times ? "Days" : "Runs", `${now.length}`, when], beaten && ["Best ever", f(ever.y), pretty(ever.x)]].filter(Boolean).slice(0, 4);
     if (now.length === 1) return { say: `${name}: ${f(last.y)}.`, sub: `The only one ${when}, on ${pretty(last.x)}.${beaten ? ` Your best ever is ${f(ever.y)}, on ${pretty(ever.x)}.` : ""}`, facts };
-    if (last.y === top || same) { const more = Math.abs(last.y - first.y); return { say: beaten ? `${name} is at ${f(last.y)}, the ${m.best} ${when}.` : `${name} is at its ${m.best} ever: ${f(last.y)}.`, sub: beaten ? `Your ${m.best} ever is ${f(ever.y)}, on ${pretty(ever.x)}. ${title(seen)} ${when}.` : f(first.y) === f(last.y) ? `The same as on ${pretty(first.x)}. ${title(seen)} ${when}.` : `That is ${m.write ? `${m.write(more)} min/km` : f(more)} better than on ${pretty(first.x)}. ${title(seen)} ${when}.`, facts }; }
+    if (last.y === top || same) { const more = apart(m, last.y, first.y); return { say: beaten ? `${name} is at ${f(last.y)}, the ${m.best} ${when}.` : `${name} is at its ${m.best} ever: ${f(last.y)}.`, sub: beaten ? `Your ${m.best} ever is ${f(ever.y)}, on ${pretty(ever.x)}. ${title(seen)} ${when}.` : f(first.y) === f(last.y) ? `The same as on ${pretty(first.x)}. ${title(seen)} ${when}.` : `That is ${m.write ? `${m.write(more)} min/km` : f(more)} better than on ${pretty(first.x)}. ${title(seen)} ${when}.`, facts }; }
     return { say: m.write ? `${name} was fastest at ${f(top)}, and is ${m.write(last.y)} now.` : `${name} peaked at ${f(top)} and is at ${say(last.y, m.digits)} now.`, sub: `The ${m.write ? "fastest" : "peak"} was on ${pretty(pk.x)}. The latest, on ${pretty(last.x)}, is ${m.write ? `${m.write(gap)} min/km slower` : `${f(gap)} below it`}. ${title(seen)} ${when}.`, facts };
   }
   if (m.kind === "trend") {
     const lately = days.filter((p) => p.x > shift(last.x, -7)), early = days.filter((p) => p.x <= shift(first.x, 6) && p.x >= first.x), a = mean(early.map((p) => p.y)), z = mean(lately.map((p) => p.y)), far = between(first.x, last.x), by = z - a;
     const facts = [["Now", f(z), "7-day average"], ["Lowest", f(Math.min(...ys)), pretty(now.find((p) => p.y === Math.min(...ys)).x)], ["Highest", f(Math.max(...ys)), pretty(now.find((p) => p.y === Math.max(...ys)).x)], ["Logged", many(now.length, "day"), when]];
     if (far < 7) return { say: `${name}: ${f(last.y)}.`, sub: `${many(now.length, "day")} logged ${when}, too few for a trend.`, facts };
-    return { say: Math.abs(by) < 0.15 ? `${name} is steady at ${f(z)}.` : `${name} is ${by < 0 ? "down" : "up"} ${f(Math.abs(by))} ${when}.`, sub: `The average of the last 7 days is ${f(z)}, and of the first 7 it was ${f(a)}.`, facts };
+    return { say: Math.abs(by) < 0.15 ? `${name} is steady at ${f(z)}.` : `${name} is ${by < 0 ? "down" : "up"} ${f(apart(m, z, a))} ${when}.`, sub: `The average of the last 7 days is ${f(z)}, and of the first 7 it was ${f(a)}.`, facts };
   }
   if (m.kind === "goal") {
     // Today isn't over: it counts once the target is reached, and for a limit from tomorrow on.

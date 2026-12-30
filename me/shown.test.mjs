@@ -14,6 +14,10 @@ test('a page is worked out from the live data, with the habits the dashboard kee
   const p = shown({ show: ['lift:Row (Cable)'], days: 30 }, h, d); assert.match(p.say, /^Row \(cable\) peaked at 70 kg/); assert.equal(p.hero.weeks.length, 26); assert.deepEqual(p.view, { show: ['lift:Row (Cable)'], days: 30 });
   const year = shown({ show: ['habits'], days: 365, by: 'month' }, h, d); assert.ok(year.blocks[0].points.some((x) => x.x < at(200) && x.y > 0));
 });
+test('a difference agrees with the two numbers beside it', () => {
+  const by = (a, b) => shown({ show: ['lift:Row (Cable)'], days: 30 }, { ...h, workouts: [lifted(9, 'Row (Cable)', a), lifted(2, 'Row (Cable)', b)] }, d);
+  const p = by(98.6, 93.3); assert.match(p.say, /peaked at 99 kg and is at 93 now/); assert.match(p.sub, /6 kg below it/); assert.match(by(93.3, 98.6).sub, /6 kg better/);
+});
 test('a new entry changes the numbers and leaves the order of the cards', () => {
   const a = shown({ show: ['weight'] }, h, d), b = shown({ show: ['weight'] }, { ...h, measures: [{ day: d, kind: 'weight_kg', value: '79.9' }, ...h.measures] }, d);
   assert.deepEqual(a.blocks.map((x) => x.t), b.blocks.map((x) => x.t)); assert.equal(b.blocks[0].marks.at(-1).say, '79.9');
