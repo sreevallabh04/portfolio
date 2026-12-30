@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { add, configured, dayAt, db, edit, everything, history, leave, load, newest, plain, pretty, put, remove, rpc, server, shift, today } from './hub';
+import { TABLET, add, configured, dayAt, db, edit, everything, history, leave, letIn, load, newest, plain, pretty, put, remove, rpc, server, shift, today } from './hub';
 import { Coach } from './coach';
 import { Chart, Form, Icon, Panel, Row, Top } from './parts';
 import { Goals } from './goals';
@@ -53,6 +53,8 @@ function Life({ h, act, d }) {
 
 const TEXTS = ['Had 3 eggs and 2 rotis', 'Spent 250 on lunch', 'Weight 72.5, slept 7 hours', "Can't train tomorrow", 'Studied AI agents for 45 minutes', 'Remind me to call mom at 7 pm', 'Make me a page for my Goa trip', 'How much protein is left?', 'Undo that'];
 
+const MAY = { gym: 'Workouts only.', life: 'Everything except money, people and pages.', mail: 'Hands in payment mails only.', all: 'Everything.' };
+
 function Setup({ h, act, say }) {
   const [code, setCode] = useState(null), [many, setMany] = useState(30), [gone, setGone] = useState(false), [far, setFar] = useState(null), linked = (name) => h.devices.find((x) => !x.revoked && x.name === name);
   const pair = (device, access) => act(async () => setCode({ device, code: await rpc('start_pairing', { device, access }) }));
@@ -74,21 +76,22 @@ function Setup({ h, act, say }) {
   const label = (c) => { const r = c.after ?? c.before; if (c.tbl === 'budgets') return `${r.category || 'month'} budget ₹${r.amount}`; if (c.tbl === 'money') return [rupees(r.amount), r.merchant || r.note, r.category].filter(Boolean).join(', '); if (c.tbl === 'merchants') return [r.name.replace(/(^|\s)\S/g, (x) => x.toUpperCase()), r.category].filter(Boolean).join(', '); if (c.tbl === 'studies') return `${r.minutes} minutes of ${r.topic}`; return r.name ?? r.title ?? r.habit ?? (r.exercise || (c.tbl === 'plan_changes' ? `${r.day ?? ''} ${r.value}`.trim() : null)) ?? (r.kind ? `${r.kind.replace('_', ' ')} ${r.value ?? r.amount}` : r.key); };
   return (
     <>
-      <Top title="Setup"><button onClick={leave}>Sign out</button></Top>
+      <Top title="Setup">{!TABLET && <button onClick={leave}>Sign out</button>}</Top>
       <div className="grid">
         <Panel title="Devices">
-          {h.devices.filter((x) => !x.revoked).map((x) => <Row key={x.id} sub={`${{ gym: 'Workouts only', life: 'Everything except money, people and pages', mail: 'Hands in payment mails only', all: 'Everything' }[x.scope]}. ${x.last_used ? `Last used ${pretty(dayAt(x.last_used))}` : 'Not used yet'}`} end={<button className="quiet" onClick={() => act(() => rpc('revoke_device', { device: x.id }), 'Shut out. If it was lost, sign out all other screens too.')}>Shut out</button>}>{x.name}</Row>)}
+          {h.devices.filter((x) => !x.revoked).map((x) => <Row key={x.id} sub={`${MAY[x.scope]} ${x.last_used ? `Last used ${pretty(dayAt(x.last_used))}` : 'Not used yet'}`} end={<button className="quiet" onClick={() => act(() => rpc('revoke_device', { device: x.id }), 'Shut out. If it was lost, sign out all other screens too.')}>Shut out</button>}>{x.name}</Row>)}
+          {!TABLET && h.devices.filter((x) => !x.revoked && x.name === 'Jarvis' && x.scope === 'all').map((x) => <Row key={`${x.id} password`} sub={x.opens ? 'Not asked. Jarvis opens this page by itself.' : 'Asked for, as in any browser.'} end={<button className="quiet" onClick={() => act(() => rpc('let_open', { device: x.id, yes: !x.opens }), x.opens ? 'The tablet asks too from its next sign-in. For that right away, sign out all other screens.' : 'Jarvis’s tablet doesn’t ask any more')}>{x.opens ? 'Ask for it' : 'Don’t ask'}</button>}>Password on the tablet</Row>)}
           {code ? <div className="code"><p>{code.device === 'Ballast' ? 'On the phone that has Ballast:' : 'Give Jarvis this code:'}</p><strong>{code.code.slice(0, 5)}-{code.code.slice(5)}</strong>
               {code.device === 'Ballast' && <a className="solid" href={`ballast://pair?u=${encodeURIComponent(server)}&c=${code.code}`}>Open Ballast and connect</a>}<small>Works once, for 10 minutes. Nobody else should see it.</small></div>
             : <div className="stack"><button className={linked('Ballast') ? '' : 'solid'} onClick={() => pair('Ballast', 'gym')}>Connect Ballast{linked('Ballast') && ' again'}</button><button className={linked('Jarvis') ? '' : 'solid'} onClick={() => pair('Jarvis', linked('Jarvis')?.scope ?? 'all')}>Connect Jarvis {linked('Jarvis') ? 'again' : 'with everything'}</button>
               {!linked('Jarvis') && <><small>Then a WhatsApp message to Jarvis can change anything here.</small><button onClick={() => pair('Jarvis', 'life')}>Connect Jarvis, without money, people and pages</button></>}</div>}
-          <div className="stack"><button onClick={() => act(others, 'Signed out everywhere else')}>Sign out all other screens</button><small>For a lost phone or tablet. A page that is open there can go on for up to an hour, and an AI app you connected may ask again.</small></div>
+          <div className="stack"><button onClick={() => act(others, 'Signed out everywhere else')}>Sign out all other screens</button><small>For a lost phone or tablet. A page that is open there can go on for up to an hour, and an AI app you connected may ask again.{h.devices.some((x) => x.opens && !x.revoked) && ' Jarvis’s tablet signs itself in again, so shut Jarvis out first if that’s the one you lost.'}</small></div>
         </Panel>
         <Panel title="What to text Jarvis" kind="tall"><ul className="asks">{TEXTS.map((x) => <li key={x} className="bubble mine">{x}</li>)}</ul></Panel>
         <Panel title="Connect Claude or Gemini"><p>Your HQ is an MCP server. In the AI app, add a custom connector with this address, then approve it here.</p><code>{server}/mcp</code><button onClick={async () => { await navigator.clipboard.writeText(`${server}/mcp`); say('Copied'); }}>Copy</button><small>An AI app you approve can read and change everything here, money and people included.</small></Panel>
         <Panel title="Targets"><Form keep fields={[['kcal', 'Calories a day', 'number', { defaultValue: h.targets.kcal, min: 1500, max: 4500, required: true }], ['protein', 'Protein, g', 'number', { defaultValue: h.targets.protein, min: 50, max: 300, required: true }], ['sleep_h', 'Sleep, hours', 'number', { defaultValue: h.targets.sleep_h, min: 5, max: 10, required: true }], ['water_ml', 'Water, ml', 'number', { defaultValue: h.targets.water_ml ?? 3000, min: 1000, max: 6000, required: true }]]}
           go={(v) => act(async () => { if (Object.keys(v).length) await put('targets', Object.entries(v).map(([key, value]) => ({ key, value })), 'key'); }, 'Saved')} /></Panel>
-        <Panel title="Password"><Form fields={NEW} go={(v) => act(() => change(v), 'Password changed')} label="Change" /></Panel>
+        {!TABLET && <Panel title="Password"><Form fields={NEW} go={(v) => act(() => change(v), 'Password changed')} label="Change" /></Panel>}
         <Panel title="Backup"><p>Your PC saves a copy every Sunday evening if it’s on. The free database keeps none of its own.</p><button className="solid" onClick={() => save().catch((e) => say(e.message))}>Download everything</button></Panel>
         <Panel title="Latest changes" wide side={<button className="quiet" aria-pressed={gone} onClick={() => { setGone(!gone); setMany(30); }}>{gone ? 'Show all changes' : 'Only what was deleted'}</button>}>{latest.length === 0 && <None>Nothing yet.</None>}{latest.map((c) => <Row key={c.id} sub={`${c.actor}, ${new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`} end={<button className="quiet" onClick={() => act(() => undo(c), 'Undone')}>Undo</button>}>{{ insert: 'Added', update: 'Changed', delete: 'Deleted' }[c.op]} in {c.tbl === 'merchants' ? 'shops' : c.tbl.replace('_', ' ')}: {label(c)}</Row>)}{latest.length >= many && <button onClick={() => setMany(many + 30)}>Show older</button>}</Panel>
       </div>
@@ -118,6 +121,18 @@ function SignIn({ note, say }) {
         <button className="solid" disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
       </form></Gate>
   );
+}
+/** On the tablet Jarvis lets the page in. It asks for the password only when Jarvis may not, or when somebody would rather type it. */
+function LetIn({ note, say }) {
+  const [why, setWhy] = useState(''), [tries, setTries] = useState(0), [typing, setTyping] = useState(false);
+  useEffect(() => {
+    if (typing) return undefined;
+    let t, on = true;
+    letIn().then((w) => { if (!on || !w) return; setWhy(w); t = setTimeout(() => setTries(tries + 1), w === 'refused' ? 300000 : Math.min(10 * 2 ** tries, 120) * 1000); });
+    return () => { on = false; clearTimeout(t); };
+  }, [tries, typing]);
+  if (typing || why === 'refused') return <SignIn note={note || (typing ? '' : 'Jarvis may not open this page by itself. Allow it in Setup on your phone or laptop, or sign in here.')} say={say} />;
+  return <Gate><p>{why ? 'Can’t open it right now. Trying again.' : 'Opening'}</p>{why && <button onClick={() => setTyping(true)}>Use the password</button>}</Gate>;
 }
 const NEW = [['password', 'New password, 12 characters or more', 'password', { required: true, minLength: 12, maxLength: 72, autoComplete: 'new-password' }]];
 const others = async () => { const { error } = await db.auth.signOut({ scope: 'others' }); if (error) throw new Error(plain(error.message)); };
@@ -175,7 +190,7 @@ function App() {
   const toast = note && <div className="toast" role="status">{note}</div>;
 
   if (session === undefined) return <Gate><p>Opening</p></Gate>;
-  if (!session) return <SignIn note={note} say={setNote} />;
+  if (!session) return TABLET ? <LetIn note={note} say={setNote} /> : <SignIn note={note} say={setNote} />;
   if (owner === false) return <Gate><p>This account can’t open this page.</p><button onClick={leave}>Sign out</button></Gate>;
   if (owner && consent) return <Consent id={consent} />;
   if (!h) return <Gate><p>{note || (tries ? 'Trying again' : 'Opening')}</p>{(note || tries > 0) && <button onClick={() => window.location.reload()}>Try again</button>}</Gate>;

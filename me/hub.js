@@ -14,6 +14,22 @@ export const leave = async () => {
   ['hub', 'hub-code-verifier', 'hub-user', 'focus'].forEach((k) => localStorage.removeItem(k)); sessionStorage.clear(); window.location.replace('/me/');
 };
 
+/** Jarvis shows this page on the tablet, and says so in the browser's name. */
+export const TABLET = /\bJarvisTab\//.test(navigator.userAgent);
+let opened = 0;
+/**
+ * There nobody types the password. The page asks the hub for a one-time pass, and Jarvis catches that request and sends it on with its own key,
+ * which the page never sees. Any other browser has no such key. '' when it let the page in, otherwise why it didn't.
+ */
+export const letIn = async () => {
+  if (Date.now() - opened < 60000) return 'later'; // a sign-in that doesn't hold must not go round in circles
+  const r = await fetch(`${server}/open`, { cache: 'no-store' }).catch(() => null), got = await r?.json().catch(() => null);
+  if (!got?.pass) return [401, 403].includes(r?.status) ? 'refused' : 'later';
+  const { error } = await db.auth.verifyOtp({ token_hash: got.pass, type: 'magiclink' });
+  if (error) return 'later';
+  opened = Date.now(); return '';
+};
+
 const ZONE = 'Asia/Kolkata';
 /** The day in India at a moment. Cutting it out of the text would give the day before for anything done before 5:30 in the morning. */
 export const dayAt = (at) => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format(new Date(at));
@@ -80,7 +96,7 @@ export const takeBack = async (tbl, id, now) => {
 };
 
 const missing = (r) => ['PGRST205', '42P01'].includes(r.error?.code);
-const linked = () => db.from('devices').select('id,name,scope,created_at,last_used,revoked').order('created_at');
+const linked = () => db.from('devices').select('id,name,scope,created_at,last_used,revoked,opens').order('created_at');
 /** What may use the hub besides this page, and when it last did. Small, so an open page can ask often. */
 export const devices = async () => ok(await linked());
 
