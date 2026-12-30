@@ -1,0 +1,63 @@
+/* What was trained on a day. Colours come from me.css. The few sizes this part adds are all here, so a new design changes them in one place. */
+.did, .did-week, .did-lifts, .did-then { --did-gap: 16px; --did-tight: 6px; --did-figure: clamp(300px, 46svh, 440px); --did-out: cubic-bezier(0.165, 0.84, 0.44, 1); }
+.did { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--did-gap); margin-bottom: calc(var(--did-gap) * 1.5); }
+.did > .top { margin: 0; }
+.did > .grid { margin: 0; }
+.did .did-when { margin: 0 0 var(--did-tight); color: var(--soft); }
+.did-week { margin-bottom: var(--did-gap); }
+.count { display: inline-block; }
+.gold, .stats .gold dd { color: var(--gold); }
+.did-sum { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--did-tight) var(--did-gap); }
+.did-sum .quiet { margin: 0 calc(var(--did-tight) * -1); }
+
+/* The map keeps its width and the exercises get the rest. */
+.did-two, .did-one { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--did-gap); align-items: start; }
+@media (min-width: 720px) { .did-two { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+/* As tall as the two figures need, so a narrow column has no empty space above and below them. */
+.did .figure { width: 100%; height: auto; aspect-ratio: 1040 / 1100; max-height: var(--did-figure); }
+.did-plan .body-lit { opacity: 0.45; filter: none; }
+
+/* One row for each exercise. The whole row opens its history. */
+.did-lifts { container-type: inline-size; display: grid; }
+.did-lifts li { border-top: 1px solid var(--line); }
+.did-lifts li:first-child { border: 0; }
+.did-lifts a { display: grid; gap: var(--did-tight); margin: 0 calc(var(--did-tight) * -1); padding: calc(var(--did-gap) * 0.7) var(--did-tight); border-radius: 12px; text-decoration: none; touch-action: manipulation; transition: background-color 140ms, transform 140ms; }
+.did-lifts a:active { background: var(--press); transform: scale(0.985); }
+.did-name { display: flex; align-items: center; justify-content: space-between; gap: var(--did-tight); min-width: 0; }
+.did-name b { min-width: 0; overflow-wrap: anywhere; }
+.did-name .icon { color: var(--soft); }
+.did-name small { text-align: right; }
+.did-sets { display: flex; flex-wrap: wrap; gap: var(--did-tight); }
+.did-sets .chip { gap: var(--did-tight); font-variant-numeric: tabular-nums; }
+.did-sets .chip small { font-size: inherit; }
+.did-sets .warm { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--soft); }
+.did-sets .best, .did-key .best { box-shadow: inset 0 0 0 1.5px var(--mint); }
+.did-sets .record, .did-key .record { background: var(--gold); color: var(--deep); font-weight: 650; }
+.did-key, .did-key span { display: flex; flex-wrap: wrap; align-items: center; gap: var(--did-tight) var(--did-gap); font-size: 14px; }
+.did-key span { gap: var(--did-tight); }
+.did-key i { width: 1em; height: 1em; border-radius: 0.3em; }
+.did-then li small { text-align: left; }
+.did-then b { flex: none; text-align: right; font-variant-numeric: tabular-nums; color: var(--soft); }
+.did-then .up { color: var(--mint); }
+
+.did-week li b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.did-week .empty { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+@media (hover: hover) { .did-lifts a:hover { background: var(--fill); } }
+
+/* Everything can be read from the first moment: the name, the numbers and the first rows are there at once, and the last thing is in its place after half a second. */
+@media (prefers-reduced-motion: no-preference) {
+  .did-lifts li, .did .sets li, .did .splits tbody tr { animation: did-rise 260ms var(--did-out) backwards; animation-delay: calc(min(var(--i, 0), 8) * 35ms); }
+  .did .splits td i { animation: did-grow 420ms var(--did-out) backwards; animation-delay: calc(min(var(--i, 0), 8) * 35ms); transform-origin: left; }
+  .did-route polyline { animation: did-draw 900ms var(--did-out); }
+  /* Muscles light up one by one, from the shoulders down. Their glow comes last, because a tablet can't redraw it for every frame. */
+  .did .figure:not(.did-plan) .body-lit { animation: did-dark 1200ms linear; }
+  .did .figure:not(.did-plan) .body-lit i { animation: did-light 300ms ease-out backwards; animation-delay: calc(100ms + var(--nth, 0) * 70ms); }
+  .did .body-lit i:nth-child(2) { --nth: 1; } .did .body-lit i:nth-child(3) { --nth: 2; } .did .body-lit i:nth-child(4) { --nth: 3; } .did .body-lit i:nth-child(5) { --nth: 4; }
+  .did .body-lit i:nth-child(6) { --nth: 5; } .did .body-lit i:nth-child(7) { --nth: 6; } .did .body-lit i:nth-child(8) { --nth: 7; } .did .body-lit i:nth-child(9) { --nth: 8; }
+  .did .body-lit i:nth-child(10) { --nth: 9; } .did .body-lit i:nth-child(11) { --nth: 10; } .did .body-lit i:nth-child(n + 12) { --nth: 11; }
+}
+@keyframes did-rise { from { opacity: 0.35; transform: translateY(10px); } }
+@keyframes did-grow { from { transform: scaleX(0.2); } }
+@keyframes did-light { from { opacity: 0; } }
+@keyframes did-dark { from, 99% { filter: none; } }
+@keyframes did-draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }

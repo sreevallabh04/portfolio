@@ -32,7 +32,7 @@ export const perWeek = (workouts, d, n = 12) =>
 export const series = (measures, kind) => measures.filter((m) => m.kind === kind).map((m) => ({ x: m.day, y: Number(m.value) })).reverse();
 /** The average of the seven days up to each reading, which hides daily water swings. */
 export const smooth = (pts) => pts.map((p) => { const w = pts.filter((q) => q.x <= p.x && q.x > shift(p.x, -7)); return { x: p.x, y: Math.round((sum(w, 'y') / w.length) * 10) / 10 }; });
-export const setText = (s) => [s.kg != null && `${s.kg} kg`, s.reps != null && `x ${s.reps}`, s.km != null && `${s.km} km`, s.sec != null && `${Math.floor(s.sec / 60)}:${String(s.sec % 60).padStart(2, '0')}`].filter(Boolean).join(' ');
+export const setText = (s) => [s.kg != null && `${s.kg} kg`, s.reps != null && `x ${s.reps}`, s.km != null && `${s.km} km`, s.sec > 0 && `${Math.floor(s.sec / 60)}:${String(s.sec % 60).padStart(2, '0')}`].filter(Boolean).join(' ');
 /** Days with more than half of that day’s habits ticked. */
 const enough = (d) => (d < '2027-01-18' ? 2 : 3); // the plan starts with two or three habits
 export const shown = (habits) => { const by = {}; habits.forEach((h) => (by[h.day] ||= new Set()).add(h.habit)); return Object.entries(by).filter(([d, s]) => s.size >= enough(d)).length; };
