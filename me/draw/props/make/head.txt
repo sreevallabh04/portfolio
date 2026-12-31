@@ -1,0 +1,17 @@
+// The illustrations. Plain data only: a drawing is a list of bits in the order they're painted. How to read them:
+//
+// PROPS[name] = { box: [w, h], bits, anchors: { name: [x, y] }, tags, stages? }. y points down, everything is inside the box.
+// A bit has one shape: d (path, absolute M L C Q A Z only) | c [cx, cy, r] | r [x, y, w, h, rx] | l [x1, y1, x2, y2] | e [cx, cy, rx, ry] | poly [[x, y], …]
+//   or g: [bits], a group, with turn (degrees clockwise) about [x, y]. In a group the inner bits are drawn in the unturned place.
+// fill / line: a colour token: mint sky gold rose ink dim deep glow. Missing means none. `deep` is the night blue that covers what's behind.
+// w: line width in box units. Boxes are about 130 to 220 long, so with scale = pixels per unit, a stroke-width of w * 1.15 / sqrt(scale) stays thin when large and visible at 64 px.
+//   Lines have round ends and corners.
+// o: opacity of the whole bit. A bit with `o` has a fill or a line, never both.
+// part: a piece that can move, light up or be called out. Several bits can share a name (a camera is 4 bits).
+// from / to: growth. At g <= from it isn't there, at g >= to it's complete. In between it scales up from its `about` point (or fades in when it has none).
+// MOVES[name] = { box, poses: [start, end], works: [muscles], anchors: [of the start, of the end], frames, loop? }: the two poses have the same bits in the same order, and only
+//   `turn` differs. Blend the turns, and the limbs swing about their joints as nested groups (transform only, no path changes).
+//   frames makes it exact: a list of moments at equal times, from the start to the end, each with only the turns of all groups, in reading order (a group before what's in it),
+//   so frames[k][i] is the turn of the i-th group. frames[0] is poses[0]. A straight blend of the two poses is close, but only the frames keep the hands on the bar (pull-up) and give
+//   a real running step. Without `loop` play them there and back. With `loop` (run) they're one whole step, and after the last comes the first; poses[1] is halfway.
+//   Part names on the figure are the muscle names of muscles.json, so a muscle can be lit in place.

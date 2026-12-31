@@ -1,0 +1,142 @@
+/* The canvas for a drawing. Everything on it is thin light on night blue: no boxes, no cards. Only transform and opacity move. */
+.draw { --mint: #5eead4; --sky: #7cc3f5; --gold: #f5cc68; --rose: #ff9a92; --ink: #e6f4f3; --dim: #7f9aa6; --deep: #0b1a29; --glow: #9ff5e4; --soft: #a9bcc0; --mint-0: var(--mint); --sky-0: #7cc3f5; --gold-0: #f5cc68; --rose-0: #ff9a92; --glide: 760ms cubic-bezier(0.3, 0.05, 0.15, 1); position: fixed; inset: 0; z-index: 20; overflow: hidden; background: #070b11; color: var(--ink); touch-action: none; user-select: none; -webkit-user-select: none; outline: none; animation: draw-open 260ms ease-out; }
+/* What lies under it isn't drawn meanwhile. */
+.d-open body { overflow: hidden; }
+.d-open nav, .d-open body > #root > .sky { display: none; }
+.d-open main { content-visibility: hidden; }
+.draw-sky { position: absolute; inset: 0; opacity: 0.5; background: linear-gradient(#04070f, #0a1a20 78%, #05090d); }
+.draw-light { position: absolute; inset: 0; }
+.draw-off { position: fixed; top: 0; left: -300vw; width: 100vw; height: 100vh; pointer-events: none; }
+.draw-light canvas { display: block; width: 100%; height: 100%; }
+.draw-cam, .draw-cam svg, .draw-cam canvas { position: absolute; inset: 0; transform-origin: 0 0; }
+.draw-cam svg { inset: 0 auto auto 0; display: block; overflow: visible; }
+.draw-cam .d-it { pointer-events: none; }
+.draw-cam canvas { pointer-events: none; }
+
+/* What is told now is bright, and the rest steps back a little */
+.draw .d-it { transition: opacity 420ms ease-out; }
+.draw .d-it.d-at { transition: opacity 420ms ease-out, transform var(--glide); }
+.draw .d-it.d-back { opacity: 0.5; }
+.draw .d-it.d-txt.d-back { opacity: 0.62; }
+.draw .d-it.d-gone { opacity: 0; }
+.draw .d-it.d-ghost { opacity: 0.2; }
+.draw .d-at, .draw .d-fill { transition: transform var(--glide); }
+.draw .d-bud { transition: transform var(--glide), opacity 300ms ease-out; }
+.draw .d-line, .draw .d-ahead, .draw .d-hill, .draw .d-wire, .draw .d-tick, .draw .d-stick, .draw .d-kerb { transition: d var(--glide); }
+.draw.d-slow { --glide: 1900ms cubic-bezier(0.4, 0, 0.3, 1); }
+.draw.d-quick .d-it.d-at, .draw.d-quick .d-at, .draw.d-quick .d-fill, .draw.d-quick .d-bud, .draw.d-quick .d-line, .draw.d-quick .d-ahead, .draw.d-quick .d-hill, .draw.d-quick .d-wire, .draw.d-quick .d-tick { transition: none; }
+.draw .d-aura { opacity: 0.4; transition: opacity 420ms ease-out; }
+.draw .d-now .d-aura { opacity: 1; }
+.draw .d-back .d-aura, .draw .d-ghost .d-aura { opacity: 0; }
+
+/* A muscle on the moving figure, while it's talked about */
+.draw [data-part] { transition: fill 400ms, opacity 400ms; }
+.draw .d-hot { fill: var(--gold); opacity: 1 !important; }
+
+/* How things come in */
+.draw .d-it .d-in { animation: draw-in 520ms ease-out backwards; }
+.draw .d-it .d-in.d-pop { animation: draw-pop 480ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.draw .d-it .d-in.d-rise { animation: draw-rise 620ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+.draw .d-it .d-in.d-grow { animation: draw-grow 900ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+.draw .d-run { animation: draw-run 900ms cubic-bezier(0.45, 0.05, 0.3, 1) backwards; }
+.draw .d-curve .d-run, .draw .d-plot .d-run { animation-duration: 1800ms; }
+.draw .d-sweep { animation: draw-sweep 760ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+.draw .d-hill { animation: draw-in 1200ms ease-out 900ms backwards; }
+.draw .d-it .d-in.d-sway { animation: draw-in 420ms ease-out backwards, draw-sway 5s ease-in-out 420ms infinite alternate; }
+.draw .d-it .d-in.d-spin { transform-box: fill-box; transform-origin: center !important; animation: draw-spin 14s linear infinite; }
+.draw .d-it .d-in.d-pulse { animation: draw-in 420ms ease-out backwards, draw-pulse 1.8s ease-in-out 420ms infinite alternate; }
+@keyframes draw-open { from { opacity: 0; } }
+@keyframes draw-in { from { opacity: 0; } }
+@keyframes draw-pop { from { opacity: 0; transform: scale(0.4); } }
+@keyframes draw-rise { from { opacity: 0; transform: translateY(26px); } }
+@keyframes draw-grow { from { opacity: 0; transform: scaleY(0.05); } }
+@keyframes draw-run { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1 1; stroke-dashoffset: 0; } }
+@keyframes draw-sweep { from { transform: scaleX(0); } }
+@keyframes draw-sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+@keyframes draw-spin { to { transform: rotate(360deg); } }
+@keyframes draw-pulse { to { transform: scale(1.04); } }
+
+/* Lines and words */
+.draw .d-ink { stroke-linecap: round; stroke-linejoin: round; }
+.draw text { font-family: Figtree, system-ui, sans-serif; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: rgba(7, 14, 22, 0.86); stroke-width: 4px; stroke-linejoin: round; fill: var(--ink); }
+.draw text.d-soft { fill: var(--soft); }
+.draw text.d-mint { fill: var(--mint); } .draw text.d-sky { fill: var(--sky); } .draw text.d-gold { fill: var(--gold); } .draw text.d-rose { fill: var(--rose); } .draw text.d-dim { fill: var(--dim); }
+.draw .d-wire { fill: none; stroke-width: 2; stroke-linecap: round; opacity: 0.62; }
+.draw .d-wire.d-thin { stroke-width: 1.3; opacity: 0.55; }
+.draw .d-now > .d-in > .d-wire { opacity: 1; }
+.draw .d-tip { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.9; }
+.draw .d-line { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.draw .d-ahead { fill: none; stroke-width: 1.6; stroke-dasharray: 2 8; stroke-linecap: round; opacity: 0.5; }
+.draw .d-track { stroke: rgba(190, 225, 230, 0.12); stroke-linecap: round; }
+.draw .d-hair { stroke: rgba(190, 225, 230, 0.09); }
+.draw .d-goal { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 6 5; opacity: 0.7; }
+.draw .d-stem { stroke: var(--soft); stroke-width: 1.2; stroke-dasharray: 2 5; opacity: 0.7; }
+.draw .d-tick { stroke: var(--ink); stroke-width: 1.2; opacity: 0.55; }
+.draw .d-web { stroke-width: 1; opacity: 0.42; fill: none; transition: opacity 420ms; }
+.draw .d-now .d-web { opacity: 0.75; }
+.draw .d-beat { animation: draw-in 500ms calc(var(--n) * 60ms) backwards; }
+
+/* What is there from the start */
+.draw .d-ground { stroke-width: 1.4; }
+.draw .d-ring { fill: none; stroke: rgba(160, 225, 225, 0.16); stroke-width: 1.2; stroke-dasharray: 2 9; stroke-linecap: round; transition: rx 700ms, ry 700ms, cx 700ms, cy 700ms; }
+.draw .d-stand { fill: rgba(94, 234, 212, 0.07); stroke: rgba(94, 234, 212, 0.4); stroke-width: 1.2; }
+.draw .d-range { stroke: rgba(124, 210, 215, 0.3); stroke-width: 1.1; }
+.draw .d-kerb { fill: none; stroke: rgba(150, 225, 225, 0.5); stroke-width: 1.4; }
+.draw .d-dashes { fill: none; stroke: rgba(200, 235, 235, 0.3); stroke-width: 2; stroke-dasharray: 12 16; }
+.draw .d-trail { fill: none; stroke: var(--mint); stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: 1 1; transition: stroke-dashoffset 1100ms cubic-bezier(0.4, 0, 0.2, 1); }
+.draw .d-ping { animation: draw-ping 2.2s ease-out infinite; }
+@keyframes draw-ping { from { opacity: 0.9; transform: scale(0.35); } to { opacity: 0; transform: scale(1.5); } }
+.draw .d-hit { fill: transparent; cursor: pointer; }
+.draw .d-hit:focus { outline: none; }
+.draw .d-hit:focus-visible { stroke: var(--mint); stroke-width: 2; }
+
+/* Around it: the title, the sentence, the sliders and the buttons. Small, and out of the way. */
+.draw header { position: absolute; top: calc(22px + env(safe-area-inset-top)); left: 40px; right: 40px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 14px; pointer-events: none; }
+.draw header { width: fit-content; }
+.draw h1 { font-size: 26px; font-weight: 350; letter-spacing: -0.01em; line-height: 1.2; }
+.draw header p { font-size: 14px; color: var(--soft); }
+.draw-foot { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); align-items: end; gap: 0 28px; padding: 0 28px calc(20px + env(safe-area-inset-bottom)) 40px; pointer-events: none; }
+.draw-foot > * { pointer-events: auto; }
+.draw-say { justify-self: start; max-width: 46ch; min-height: 48px; display: grid; align-content: center; font-size: 15px; line-height: 1.4; color: var(--soft); text-wrap: pretty; animation: draw-in 300ms ease-out; pointer-events: none; }
+.draw-foot.d-bare .draw-say { grid-column: 1 / 3; max-width: 70ch; }
+.draw-foot.d-bare .draw-does { grid-column: 3; }
+.draw-say strong { color: var(--ink); }
+.draw-say .d-note { color: var(--gold); }
+.draw-say .d-wait i { display: inline-block; width: 4px; height: 4px; margin-left: 5px; border-radius: 50%; background: var(--mint); animation: draw-blink 1.2s ease-in-out infinite alternate; }
+.draw-say .d-wait i:nth-of-type(2) { animation-delay: 0.3s; } .draw-say .d-wait i:nth-of-type(3) { animation-delay: 0.6s; }
+@keyframes draw-blink { from { opacity: 0.15; } }
+.draw-does { justify-self: end; display: flex; gap: 10px; }
+.draw-does button { min-height: 48px; padding: 0; color: var(--ink); background: rgba(150, 215, 220, 0.12); box-shadow: inset 0 0 0 1px rgba(150, 215, 220, 0.2); font-size: 15px; }
+.draw-does .round { width: 48px; border-radius: 50%; }
+.draw-does .d-keep { padding: 0 18px 0 12px; border-radius: 24px; gap: 6px; }
+.draw-does svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.draw-does .d-far { display: none; }
+.draw[data-near='yes'] .draw-does .d-far { display: inline-flex; }
+.draw-dials { display: flex; gap: 30px; }
+.draw-dial { display: grid; gap: 0; width: clamp(140px, 15vw, 210px); font-size: 14px; color: var(--soft); }
+.draw-dial { align-content: end; }
+.draw-dial span { display: flex; justify-content: space-between; align-items: end; gap: 8px; line-height: 1.3; }
+.draw-dial b { white-space: nowrap; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.draw-dial input { appearance: none; -webkit-appearance: none; width: 100%; height: 40px; min-height: 0; margin: 0; padding: 0; background: none; border: 0; border-radius: 8px; cursor: pointer; touch-action: none; }
+.draw-dial input::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--mint) var(--at), rgba(190, 225, 230, 0.22) var(--at)); }
+.draw-dial input::-moz-range-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--mint) var(--at), rgba(190, 225, 230, 0.22) var(--at)); }
+.draw-dial input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -10.5px; border-radius: 50%; background: radial-gradient(circle, var(--ink) 0 28%, var(--mint) 32% 46%, rgba(94, 234, 212, 0.22) 50% 100%); }
+.draw-dial input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: radial-gradient(circle, var(--ink) 0 28%, var(--mint) 32% 46%, rgba(94, 234, 212, 0.22) 50% 100%); }
+/* Three sliders or more need the whole width, so the sentence goes over them. */
+.draw:not(.d-up) .draw-foot.d-many { grid-template-columns: auto minmax(max-content, 1fr); }
+.draw:not(.d-up) .draw-foot.d-many .draw-say { grid-column: 1 / -1; max-width: 120ch; min-height: 30px; }
+.draw:not(.d-up) .draw-foot.d-many .draw-dials { gap: 26px; }
+/* A phone: the sliders in pairs over the sentence and the buttons */
+.draw.d-up header { left: 16px; right: 16px; top: calc(16px + env(safe-area-inset-top)); }
+.draw.d-up h1 { font-size: 21px; }
+.draw.d-up header p { font-size: 13px; }
+.draw.d-up .draw-foot { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 0 14px calc(14px + env(safe-area-inset-bottom)) 16px; align-items: center; }
+.draw.d-up .draw-dials { grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; }
+.draw.d-up .draw-dial { width: auto; font-size: 13px; }
+.draw.d-up .draw-dial:only-child { grid-column: 1 / -1; }
+.draw.d-up .draw-say, .draw.d-up .draw-foot.d-bare .draw-say { grid-column: 1; min-height: 64px; font-size: 14px; line-height: 1.35; }
+.draw.d-up .draw-foot.d-bare .draw-does { grid-column: 2; }
+.draw.d-up .draw-does { gap: 8px; }
+.draw.d-up .d-keep { width: 48px; padding: 0; justify-content: center; }
+.draw.d-up .d-keep span { display: none; }
+@media (prefers-reduced-motion: reduce) { .draw, .draw * { animation: none !important; transition: none !important; } }

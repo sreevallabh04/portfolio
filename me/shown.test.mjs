@@ -11,7 +11,7 @@ const chart = (o) => ({ t: 'chart', key: 'x', name: 'X', word: 'X', unit: 'kg', 
 const row = (n, y, step = 1) => Array.from({ length: n }, (_, i) => ({ x: at((n - 1 - i) * step), y: y(i) }));
 
 test('a page is worked out from the live data, with the habits the dashboard keeps apart', () => {
-  const p = shown({ show: ['lift:Row (Cable)'], days: 30 }, h, d); assert.match(p.say, /^Row \(cable\) peaked at 70 kg/); assert.equal(p.hero.weeks.length, 26); assert.deepEqual(p.view, { show: ['lift:Row (Cable)'], days: 30 });
+  const p = shown({ show: ['lift:Row (Cable)'], days: 30 }, h, d); assert.match(p.say, /^Your estimated row \(cable\) max peaked at 70 kg/); assert.equal(p.hero.weeks.length, 26); assert.deepEqual(p.view, { show: ['lift:Row (Cable)'], days: 30 });
   const year = shown({ show: ['habits'], days: 365, by: 'month' }, h, d); assert.ok(year.blocks[0].points.some((x) => x.x < at(200) && x.y > 0));
 });
 test('a difference agrees with the two numbers beside it', () => {

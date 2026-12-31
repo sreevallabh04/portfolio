@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { STILL, addAll, dayAt, db, edit, pretty, remove, shift, swapPage } from './hub';
+import { STILL, add, addAll, dayAt, db, edit, pretty, remove, shift, swapPage } from './hub';
 import { enter, freeSlug, parse, slugOf, summary, tick, ticked } from './markdown';
+import { open } from './draw';
 import { Chart, Icon, Panel, Row, Top } from './parts';
 import { Headline, Pin, Shown } from './shown';
 import { inOrder, isShown } from './shown.js';
@@ -238,8 +239,12 @@ const copy = async (s) => {
   try { await navigator.clipboard.writeText(s); return true; } catch { /* an app window without that right gets the old way */ }
   const t = document.createElement('textarea'); t.value = s; t.className = 'only-heard'; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok;
 };
+/** Puts a drawing on a page of its own. '' when it worked, otherwise why it didn't. */
+export async function keepDrawing(scene) { const title = scene.title || 'Drawing'; try { await add('pages', { title, icon: 'idea', slug: await address(title), body: '', drawing: scene }); return ''; } catch (e) { return `Not kept: ${e.message}`; } }
 function One({ p, h, act, d, say, drop }) {
   const [pen, setPen] = useState(() => Boolean(kept(p.id))), [wrote, setWrote] = useState(false), [marks, go] = useTicks(p, act), cards = useMemo(() => parse(p.body, p.title), [p.body, p.title]);
+  // A page with a drawing opens as the drawing, over the whole screen. Closing it leaves the page with its buttons.
+  const draw = () => open({ scene: p.drawing, page: true }); useEffect(() => { if (p.drawing) draw(); }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (isShown(p) && !pen) return (
     <Shown p={p} h={h} d={d} act={act} notes={cards.length > 0 && <Cards cards={cards} marks={marks} go={go} h={h} d={d} act={act} />}>
       <Pin p={p} act={act} /><button className="quiet" autoFocus={wrote} onClick={() => setPen(true)}>Edit</button><button className="quiet bad" onClick={drop}>Delete</button>
@@ -251,6 +256,7 @@ function One({ p, h, act, d, say, drop }) {
       <div className="top paper"><div className="who"><i><Mark of={p.icon} size={26} /></i><div><h1>{p.title}</h1></div></div>
         {!pen && <div className="inline"><button className="white" autoFocus={wrote} onClick={() => setPen(true)}>Edit</button><button onClick={async () => say(await copy(p.body) ? 'Copied' : 'Couldn’t copy. Open Edit and copy it there.')}>Copy text</button><Pin p={p} act={act} /><button className="quiet bad" onClick={drop}>Delete</button></div>}</div>
       {pen ? <Pen p={p} act={act} close={() => { setWrote(true); setPen(false); }} /> : cards.length ? <Cards cards={cards} marks={marks} go={go} h={h} d={d} act={act} />
+        : p.drawing ? <Panel title="A drawing you kept" kind="lone"><button className="solid" onClick={draw}>Open the drawing</button></Panel>
         : <Panel kind="lone"><p>Nothing on this page yet.</p><button onClick={() => setPen(true)}>Write something</button></Panel>}
     </>
   );
@@ -260,7 +266,7 @@ const Sheet = ({ p, h, d }) => {
   const s = useMemo(() => summary(p.body, p.title), [p.body, p.title]);
   return (
     <a className="panel card" href={`#pages/${p.slug}`}>
-      <div className="who"><i><Mark of={p.icon} size={22} /></i><div><strong>{p.title}</strong><small>{isShown(p) ? <Headline p={p} h={h} d={d} /> : s.first || (s.live ? 'Live from your dashboard' : 'Empty')}</small></div></div>
+      <div className="who"><i><Mark of={p.icon} size={22} /></i><div><strong>{p.title}</strong><small>{isShown(p) ? <Headline p={p} h={h} d={d} /> : s.first || (p.drawing ? 'A drawing' : s.live ? 'Live from your dashboard' : 'Empty')}</small></div></div>
       {s.total > 0 && <div><div className="track" aria-hidden="true"><i style={{ width: `${(s.done / s.total) * 100}%` }} /></div><small>{s.done} of {s.total} done</small></div>}
     </a>
   );

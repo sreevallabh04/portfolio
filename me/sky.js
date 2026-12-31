@@ -66,8 +66,9 @@ function flat() {
 /**
  * Puts the light into `host` and keeps it alive until end(). `room()` says where the weeks and the words are.
  * Words are never waited for: the light is behind them, and starts low and rises to its height.
+ * `rate`: how often it's drawn in a second, less behind something else that moves.
  */
-export function light(host, room) {
+export function light(host, room, rate = 30) {
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   let paint, want = null, now = null, on = [0, 0], to = 0, q = 1, t = START, last = 0, next = 0, seen = true, slow = [], tired = false, box = [0, 0], place = room();
   const draw = () => paint.draw(now, t, place, Math.min(1, Math.max(0.42, box[0] / 1150)), on);
@@ -79,8 +80,8 @@ export function light(host, room) {
     if (avg > 44) { if (q > 0.45) { q *= 0.75; fit(); } else if (avg > 60) tired = true; }
   };
   const step = (at) => {
-    next = 0; const ms = last ? at - last : 1000 / 30; if (ms < GAP) { ask(); return; } last = at;
-    if (ms < 400) watch(ms); else slow = [];
+    next = 0; const ms = last ? at - last : 1000 / 30; if (ms < GAP * (30 / rate)) { ask(); return; } last = at;
+    if (ms < 400) watch((ms * rate) / 30); else slow = [];
     const dt = Math.min(ms, 100); t += dt / 1000; now = glide(now, want, dt); on = [on[0], Math.abs(to - on[1]) < 0.02 ? to : on[1] + (to - on[1]) * (1 - Math.exp(-dt / 90))]; draw();
     ask();
   };

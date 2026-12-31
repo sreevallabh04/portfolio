@@ -1,0 +1,8 @@
+
+const near = (n) => Math.round(n * 10) / 10;
+/** A path a little further on. */
+const further = (d, x, y) => d.replace(/([MLCQA])([^A-Z]+)/g, (_, c, rest) => { const n = rest.trim().split(' ').map(Number); return c + n.map((v, i) => (c === 'A' ? (i % 7 === 5 ? near(v + x) : i % 7 === 6 ? near(v + y) : v) : near(v + (i % 2 ? y : x)))).join(' '); });
+const place = (b, x, y) => ({ ...b, ...(b.d && { d: further(b.d, x, y) }), ...(b.c && { c: [near(b.c[0] + x), near(b.c[1] + y), b.c[2]] }), ...(b.r && { r: [near(b.r[0] + x), near(b.r[1] + y), ...b.r.slice(2)] }), ...(b.e && { e: [near(b.e[0] + x), near(b.e[1] + y), b.e[2], b.e[3]] }) });
+const pose = (tree, turns, x, y) => tree.map((t) => (typeof t === 'number' ? place(BITS[t], x, y) : { ...t, turn: turns.shift(), about: t.about ? [near(t.about[0] + x), near(t.about[1] + y)] : [0, 0], g: pose(t.g, turns, x, y) }));
+
+export default Object.fromEntries(Object.entries(MOVES).map(([name, { shift, bits, ...m }]) => [name, { ...m, poses: [m.frames[0], m.frames[m.loop ? m.frames.length / 2 : m.frames.length - 1]].map((turns) => pose(bits, [...turns], ...shift)) }]));

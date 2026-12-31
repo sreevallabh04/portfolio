@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { STILL, TABLET, add, configured, dayAt, db, edit, everything, history, leave, letIn, load, newest, plain, pretty, put, remove, rpc, server, shift, today } from './hub';
+import { STILL, TABLET, add, configured, dayAt, db, edit, everything, history, leave, letIn, load, newest, one, plain, pretty, put, remove, rpc, server, shift, today } from './hub';
 import { Brain } from './brain';
 import { Coach } from './coach';
+import { Drawing, feed, openSaved } from './draw';
 import { Chart, Form, Icon, Panel, Row, Top } from './parts';
 import { Goals } from './goals';
 import { Learn } from './learn';
 import { Money } from './money';
 import { rupees } from './spend';
-import { Pages } from './pages';
+import { Pages, keepDrawing } from './pages';
 import { series, sum } from './stats';
 import { Today } from './today';
 import { Training } from './training';
@@ -164,7 +165,7 @@ const More = () => (
 // On a phone the last seven sit behind More. A wide screen shows them all and has no More.
 const TABS = { today: ['Today', Today], week: ['Week', Week], training: ['Training', Training], coach: ['Coach', Coach], food: ['Food', Food], money: ['Money', Money], learn: ['Learn', Learn], goals: ['Goals', Goals], life: ['Life', Life], pages: ['Pages', Pages], setup: ['Setup', Setup], more: ['More', More] };
 const LATER = ['food', 'money', 'learn', 'goals', 'life', 'pages', 'setup'];
-const here = () => { const [tab, arg] = window.location.hash.slice(1).split('/'); return { tab: TABS[tab] ? tab : 'today', arg }; };
+const here = () => { const [tab, arg] = window.location.hash.slice(1).split('/'); return tab === 'draw' && arg ? { tab: 'today', draw: arg } : { tab: TABS[tab] ? tab : 'today', arg }; };
 
 function App() {
   const [session, setSession] = useState(undefined), [owner, setOwner] = useState(null), [h, setH] = useState(null), [at, setAt] = useState(here), [note, setNote] = useState(''), [d, setD] = useState(today), [line, setLine] = useState('');
@@ -194,6 +195,9 @@ function App() {
     try { await refresh(); if (said) setNote(said); } catch { seen.current = -1; setNote('Saved. This page will catch up once the connection is back.'); }
     return true;
   };
+  // Drawings: they use the same rows as the page, and #draw/its-number opens one that was sent as a link.
+  useEffect(() => { feed(h && owner ? { h: { ...h, habits: [...h.habits, ...(h.earlier ?? [])] }, d } : null); }, [h, owner, d]);
+  useEffect(() => { if (owner && !consent && at.draw) openSaved(at.draw, async (id) => (/^[0-9a-f-]{36}$/i.test(id) ? (await one('drawings', { id }))?.scene : null)); }, [owner, consent, at]); // the same link again is a new `at`
   const clear = useCallback(() => setLine(''), []);
   const toast = note && <div className="toast" role="status">{note}</div>;
 
@@ -213,4 +217,4 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')).render(configured ? <App /> : <Gate><p>Not switched on yet.</p></Gate>);
+createRoot(document.getElementById('root')).render(configured ? <><App />{!STILL && <Drawing keep={keepDrawing} />}</> : <Gate><p>Not switched on yet.</p></Gate>);
