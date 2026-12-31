@@ -124,7 +124,9 @@ function bodied(raw) {
 /** The top of a scene, without its parts. */
 function top(h) {
   const dials = merged(list(h?.dials).slice(0, 12).map(dial).filter(Boolean)).slice(0, MOST.dials); let seen = false; for (const d of dials) if (d.time) { if (seen) delete d.time; seen = true; }
-  if (!seen && h?.form === 'grow') { const d = dials.find((x) => /^(?:year|month|week|day)s?$/i.test(x.unit)); if (d) d.time = true; } const time = dials.find((d) => d.time)?.id, sums = merged(list(h?.sums).slice(0, 36).map((s) => sum(s, time)).filter(Boolean)).filter((s) => !dials.some((d) => d.id === s.id)).slice(0, MOST.sums);
+  if (!seen && h?.form === 'grow') { const d = dials.find((x) => /^(?:year|month|week|day)s?$/i.test(x.unit)); if (d) d.time = true; } const clock = dials.find((d) => d.time), time = clock?.id;
+  if (h?.form === 'grow' && clock && clock.min > 0 && clock.min <= clock.max / 2) clock.min = 0; // growth is told from its beginning, also when a model lets the years start at five
+  const sums = merged(list(h?.sums).slice(0, 36).map((s) => sum(s, time)).filter(Boolean)).filter((s) => !dials.some((d) => d.id === s.id)).slice(0, MOST.sums);
   const out = { v: 1, title: text(h?.title, 60), form: about(h), dials, sums, steps: list(h?.steps).slice(0, MOST.steps).map(step).filter(Boolean) }, source = text(h?.source, 80), ground = within(h?.ground, 0, 9);
   return { ...out, ...(source && { source }), ...(h?.example === true && { example: true }), ...(ground !== null && { ground }) };
 }
