@@ -129,3 +129,9 @@ test('a squat always shows its muscles, however the model puts them', () => {
   assert.deepEqual([0.7, 4, 9, 95].map(free), [0.7, 0.8, 0.9, 0.95]);
 });
 test('notes are paper and not money', () => { const of = (x) => clean({ title: 'x', form: 'flow', steps: [], parts: [{ id: 'a', is: 'node', of: x }], done: true }).parts[0].of; assert.deepEqual([of('note'), of('notes'), of('chunks'), of('cash'), of('rupee note')], ['documents', 'documents', 'documents', 'cash', 'cash']); });
+test('the first sentence always has something to look at', () => {
+  const steps = [{ say: 'Two phones.' }, { say: 'The first one lasts.' }, { say: 'The second one sees.' }], step = (s) => s.parts.map((p) => p.step);
+  assert.deepEqual(step(clean({ title: 'x', form: 'compare', steps, parts: [{ id: 'a', is: 'column', of: 'phone', step: 1, cue: 'first' }, { id: 'b', is: 'column', of: 'phone', step: 2 }, { id: 'c', is: 'row', values: [1, 2], step: 2 }], done: true })), [0, 0, 2]);
+  assert.deepEqual(step(clean({ title: 'x', form: 'flow', steps, parts: [{ id: 'a', is: 'node', step: 2 }, { id: 'b', is: 'node', step: 1, cue: 'first' }], done: true })), [2, 0]);
+  assert.deepEqual(step(clean({ title: 'x', form: 'flow', steps, parts: [{ id: 'b', is: 'node', step: 1 }] })), [1], 'while it still comes in nothing moves');
+});

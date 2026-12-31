@@ -44,7 +44,7 @@ const plain = (note) => { const s = simple(it.title, it.form, it.points); show({
 /** The canvas, at once. With points it already shows where things will be. `scene` is a drawing that is there already. */
 export function open(o = {}) {
   hush0(); const title = typeof o.title === 'string' ? o.title.slice(0, 80) : '', points = Array.isArray(o.points) ? o.points : []; let scene = null; if (o.scene) { try { scene = { ...clean(o.scene), done: true }; } catch { /* then there is nothing in it */ } }
-  it = lighten({ ...none, open: true, n: it.n + 1, title: scene?.title || title, form: scene?.form ?? o.form ?? 'flow', points, scene, ghosts: !scene && points.length ? { ...simple(title, o.form, points), done: false } : null, since: Date.now(), ready: Date.now(), own: Boolean(scene), page: Boolean(o.page), tied: Boolean(o.page || o.tied), note: o.scene && !scene ? 'There is nothing to draw in it.' : '' }); tell(); wait();
+  it = lighten({ ...none, open: true, n: it.n + 1, title: scene?.title || title, form: scene?.form ?? o.form ?? 'flow', points, scene, ghosts: !scene && points.length ? { ...simple(title, o.form, points), done: false } : null, since: Date.now(), ready: Date.now(), own: Boolean(scene), busy: typeof o.busy === 'string' ? o.busy.slice(0, 60) : '', page: Boolean(o.page), tied: Boolean(o.page || o.tied), note: o.scene && !scene ? 'There is nothing to draw in it.' : '' }); tell(); wait();
 }
 /** One line of the stream, in any order, for a new drawing or for the one that is there. */
 export function line(x) {

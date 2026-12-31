@@ -136,9 +136,14 @@ function top(h) {
   const out = { v: 1, title: text(h?.title, 60), form: about(h), dials, sums, steps: list(h?.steps).slice(0, MOST.steps).map(step).filter(Boolean) }, source = text(h?.source, 80), ground = within(h?.ground, 0, 9);
   return { ...out, ...(source && { source }), ...(h?.example === true && { example: true }), ...(ground !== null && { ground }) };
 }
+/** Something to look at from the first sentence on: a model now and then begins to draw with the second one. In a comparison that is what is compared. */
+function early(s) {
+  if (!s.done || s.steps.length < 2 || !s.parts.length || s.parts.some((p) => p.step < 1)) return s; const cols = s.form === 'compare' ? s.parts.filter((p) => p.is === 'column') : [], first = cols.length ? cols : [s.parts.reduce((a, b) => (b.step < a.step ? b : a))];
+  return { ...s, parts: s.parts.map((p) => { if (!first.includes(p)) return p; const { cue: _, ...q } = p; return { ...q, step: 0 }; }) };
+}
 /** Everything checked together: names that lead nowhere go, and so does what is too much. */
 function whole(raw) {
-  const f = raw.parts.length > 1 || raw.done ? fitting(raw) : raw.form, s = f === 'body' ? bodied({ ...raw, form: f }) : f === raw.form ? raw : { ...raw, form: f }, out = { ...s, parts: merged(s.parts).slice(0, MOST.parts) }; while (out.parts.length && JSON.stringify(out).length > MOST.bytes) out.parts = out.parts.slice(0, -1);
+  const f = raw.parts.length > 1 || raw.done ? fitting(raw) : raw.form, s = f === 'body' ? bodied({ ...raw, form: f }) : f === raw.form ? raw : { ...raw, form: f }, out = early({ ...s, parts: merged(s.parts).slice(0, MOST.parts) }); while (out.parts.length && JSON.stringify(out).length > MOST.bytes) out.parts = out.parts.slice(0, -1);
   if (out.focus && !place(out, out.focus)) delete out.focus; if (!out.example && !out.source && guessed(out)) out.example = true; return out;
 }
 /** What a focus may be: a part, or "y10", the tenth year on the time slider. */
