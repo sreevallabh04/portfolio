@@ -16,6 +16,8 @@ const sum = (list) => list.reduce((a, b) => a + b, 0), mean = (list) => sum(list
 
 /* Training, by Ballast's rules */
 const SHARE = [1, 0.97, 0.94, 0.92, 0.89, 0.86, 0.83, 0.81, 0.78, 0.75, 0.73, 0.71, 0.7, 0.68, 0.67, 0.65, 0.64, 0.63, 0.61, 0.6];
+/** The most they really had on the bar: 100 kg for 3. An estimate is never told in its place. */
+const heaviest = (h, name, within) => { let top = null; for (const w of h.workouts) if (within(on(w))) for (const e of w.exercises) if (e.name === name) for (const s of e.sets ?? []) if (s.type !== "warmup" && s.kg > 0 && s.reps >= 1 && (!top || s.kg > top.kg || (s.kg === top.kg && s.reps > top.reps))) top = { kg: s.kg, reps: s.reps, day: on(w) }; return top && { ...top, say: `${say(top.kg, 1)} kg for ${top.reps}` }; };
 const oneRm = (s) => (s.type !== "warmup" && s.kg > 0 && s.reps >= 1 && s.reps <= 20 ? s.kg / SHARE[s.reps - 1] : 0);
 const on = (w) => w.started.slice(0, 10), sets = (w) => w.exercises.flatMap((e) => e.sets ?? []);
 const moved = (w) => sum(sets(w).map((s) => (s.type === "warmup" ? 0 : (s.kg ?? 0) * (s.reps ?? 0))));
@@ -62,8 +64,8 @@ export const LISTS = {
     of: (h, within) => top(adds(h.money.filter((m) => paid(m) && within(m.day)).map((m) => [under(m), Number(m.amount)]))) },
   foods: { name: "Where your protein comes from", unit: "g", digits: 0, food: true, re: /\b(?:protein sources?|which foods?|foods|best foods?)\b/, told: (r) => `Most of your protein comes from ${r[0].name}: ${say(r[0].y, 0)} g.`, how: "text Jarvis what you eat",
     of: (h, within) => top(adds(h.foods.filter((f) => within(f.day)).map((f) => [f.name, Number(f.protein ?? 0)]))) },
-  records: { name: "Best estimated one-rep max", unit: "kg", digits: 0, re: /\b(?:records?|prs?|pbs?|personal bests?|strongest)\b/, told: (r) => `Your strongest lift is ${r[0].name}: ${say(r[0].y, 0)} kg.`, how: "log a workout in Ballast",
-    of: (h, within) => { const m = new Map(); for (const w of h.workouts) if (within(on(w))) for (const e of w.exercises) for (const s of e.sets ?? []) m.set(e.name, Math.max(m.get(e.name) ?? 0, oneRm(s))); return top([...m].map(([name, y]) => ({ name, y }))); } },
+  records: { name: "Best estimated one-rep max", unit: "kg", digits: 0, re: /\b(?:records?|prs?|pbs?|personal bests?|strongest)\b/, told: (r) => `Your highest estimated one-rep max is ${say(r[0].y, 0)} kg, on ${r[0].name}.${r[0].set ? ` The heaviest set was ${r[0].set}.` : ""}`, how: "log a workout in Ballast",
+    of: (h, within) => { const m = new Map(); for (const w of h.workouts) if (within(on(w))) for (const e of w.exercises) for (const s of e.sets ?? []) m.set(e.name, Math.max(m.get(e.name) ?? 0, oneRm(s))); return top([...m].map(([name, y]) => ({ name, y }))).map((r) => { const s = heaviest(h, r.name, within); return s ? { ...r, set: s.say } : r; }); } },
 };
 
 /* Finding what is meant */
@@ -286,11 +288,12 @@ export function make(v, h, d, { worked } = {}) {
   const charts = [], lists = [], told = [];
   for (const k of v.show) {
     const m = metric(k), food = (m ?? LISTS[k]).food, gone = food && d < floor, from = food && !gone ? [a, floor].sort().at(-1) : a, len = between(from, d) + 1, when = during(v.from ? { from, to: past && d } : v.span && from === a ? v : {}, from === a ? wanted : len, today);
-    if (!m) { const l = LISTS[k], of = l.of(h, (x) => x >= from && x <= d, { worked }), empty = of.length ? null : gone ? GONE : `Nothing logged ${when}. To start, ${l.how}.`; lists.push({ t: "rank", key: k, name: l.name, unit: l.unit, digits: l.digits, when, of, empty }); told.push({ k, say: of.length ? l.told(of) : `Nothing to show for ${l.name.toLowerCase()} ${when}.`, sub: of.length > 1 ? `Then ${of.slice(1, 3).map((x) => `${x.name} (${l.unit === "₹" ? `₹${say(x.y, 0)}` : `${say(x.y, l.digits)} ${l.unit}`})`).join(" and ")}, ${when}.` : empty ?? "", facts: [] }); continue; }
+    if (!m) { const l = LISTS[k], of = l.of(h, (x) => x >= from && x <= d, { worked }), empty = of.length ? null : gone ? GONE : `Nothing logged ${when}. To start, ${l.how}.`; lists.push({ t: "rank", key: k, name: l.name, unit: l.unit, digits: l.digits, when, of, empty }); told.push({ k, say: of.length ? l.told(of) : `Nothing to show for ${l.name.toLowerCase()} ${when}.`, sub: of.length > 1 ? `Then ${of.slice(1, 3).map((x) => `${x.name} (${l.unit === "₹" ? `₹${say(x.y, 0)}` : `${say(x.y, l.digits)} ${l.unit}`}${x.set ? `, heaviest set ${x.set}` : ""})`).join(" and ")}, ${when}.` : empty ?? "", facts: [] }); continue; }
     const draws = v.draw?.[k] ?? (m.bars ? "bars" : "line"), by = v.by ?? (draws === "bars" ? (len <= 31 ? "day" : len <= 200 ? "week" : "month") : "day"), days = daily(m, h).filter((p) => p.x <= d), now = days.filter((p) => p.x >= from);
     const all = steps(m, days, from, d, by), points = draws === "bars" ? all : all.filter((p) => p.y !== null), goal = m.goal && h.targets?.[m.goal] ? h.targets[m.goal] * (m.by ?? 1) : null;
     const before = shift(from, -len), was = days.length && days[0].x <= before ? sum(days.filter((p) => p.x >= before && p.x < from).map((p) => p.y)) : null, t = tell(m, { days, now, was, points, by, goal, when, from, d, past }), logged = points.filter((p) => p.y !== null && (p.y > 0 || !m.zero));
     const best = m.kind === "peak" && logged.length > 1 ? logged.find((p) => p.y === (m.less ? Math.min : Math.max)(...logged.map((x) => x.y))) : null, last = logged.at(-1), marks = [...new Set([best, last])].filter(Boolean).map((p) => ({ x: p.x, y: p.y, say: m.write ? m.write(p.y) : say(p.y, m.digits) }));
+    if (m.times && now.length) { const s = heaviest(h, k.slice(LIFT.length), (x) => x >= from && x <= d); if (s) t.sub += ` The heaviest set was ${s.say}, on ${pretty(s.day)}.`; }
     if (gone) t.sub = GONE; if (past) for (const p of points) delete p.part;
     charts.push({ t: "chart", key: k, name: m.name, word: m.word ?? m.name, unit: m.unit, digits: m.digits, clock: Boolean(m.write), draws, by, when, points, goal, less: Boolean(m.less), marks, how: m.kind === "total" || by === "day" ? "" : m.all === "avg" ? "average a day" : m.best ?? "", zero: Boolean(m.zero),
       empty: now.length ? null : t.sub, facts: t.facts, m, all });

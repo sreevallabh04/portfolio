@@ -93,3 +93,8 @@ test('the light: every week against the best one', () => {
 });
 test('it glides to a new shape and arrives', () => { let now = [0, 1]; const want = [1, 0.5], one = glide(now, want, 33); assert.ok(one[0] > 0 && one[0] < 0.2); for (let i = 0; i < 120; i++) now = glide(now, want, 33); assert.deepEqual(now, want); });
 test('it’s drawn small on a large screen, and sharp on a small one', () => { const [w, z] = sizeOf(1333, 500, 1.5); assert.ok(w * z <= 351000 && w * z > 340000); assert.deepEqual(sizeOf(300, 200, 2), [600, 400]); assert.ok(sizeOf(1333, 500, 1.5, 0.5)[0] < w); });
+test('an estimate is never told as a weight that was lifted', () => {
+  const sets = [{ type: 'warmup', kg: 120, reps: 1 }, { type: 'normal', kg: 100, reps: 3 }, { type: 'normal', kg: 90, reps: 8 }], own = { ...h, workouts: [{ ...lifted(5, 'Bench Press (Barbell)', 60), exercises: [{ name: 'Bench Press (Barbell)', sets }] }, lifted(9, 'Row (Cable)', 70)] };
+  const all = (p) => `${p.say} ${p.sub ?? p.subs ?? ''}`, list = shown({ show: ['records'], days: 30 }, own, d), one = shown({ show: ['lift:Bench Press (Barbell)'], days: 30 }, own, d);
+  assert.match(list.say, /^Your highest estimated one-rep max is \d+ kg, on Bench Press \(Barbell\)\. The heaviest set was 100 kg for 3\./); assert.match(all(one), /The heaviest set was 100 kg for 3, on 25 Dec\./);
+});
