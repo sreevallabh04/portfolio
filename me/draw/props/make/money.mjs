@@ -17,7 +17,7 @@ const pile = (x, foot, n, rx, ry, h, from = 0, to = 1) => {
 };
 
 export default {
-  coin: { box: [128, 128], tags: ['money'], aka: ['rupee', 'token', 'cash', 'gold coin'], anchors: { top: [62, 8], face: [62, 62], edge: [116, 78] }, bits: [
+  coin: { box: [128, 128], tags: ['money'], aka: ['rupee', 'token', 'gold coin'], anchors: { top: [62, 8], face: [62, 62], edge: [116, 78] }, bits: [
     solid({ c: [69, 67, 53] }, 'gold', { part: 'edge' }), tint({ c: [69, 67, 53] }, 'gold', 0.2),
     faint(dashes(range(13, (i) => { const a = -20 + i * 10.5, p = at(62, 62, 54, a), q = at(68.6, 66.6, 52.6, a); return [...p, ...q]; })), 'gold', 0.6),
     solid({ c: [62, 62, 53] }, 'gold', { part: 'face' }), tint({ c: [62, 62, 53] }, 'gold', 0.36),
@@ -31,7 +31,7 @@ export default {
     ...pile(66, 134, 9, 34, 9.500, 11.500, 0, 0.75), ...pile(130, 141, 4, 30, 8.500, 10.500, 0.3, 0.9),
     group([solid({ e: [28, 128, 6.500, 14] }, 'gold', { w: W.mid }), solid({ e: [24, 128, 6.500, 14] }, 'gold', { w: W.mid }), tint({ e: [24, 128, 6.500, 14] }, 'gold', 0.25), faint({ e: [24, 128, 4, 10] }, 'gold', 0.7)], { part: 'coin', turn: -8, about: [26, 141], from: 0.9, to: 1 }),
   ] },
-  note: { box: [166, 112], tags: ['money'], aka: ['banknote', 'bill', 'rupee note', 'notes', 'paper money', 'salary', 'pay'], anchors: { portrait: [86, 60], corner: [140, 34], back: [30, 26] }, bits: [
+  cash: { box: [166, 112], tags: ['money'], aka: ['banknote', 'bill', 'rupee note', 'paper money', 'salary', 'pay'], anchors: { portrait: [86, 60], corner: [140, 34], back: [30, 26] }, bits: [
     group([solid({ r: [10, 18, 140, 72, 6] }, 'gold', { w: W.mid }), tint({ r: [10, 18, 140, 72, 6] }, 'gold', 0.09), faint({ r: [16, 24, 128, 60, 3] }, 'gold', 0.4)], { turn: -9, about: [80, 54], part: 'back' }),
     group([
       solid({ r: [16, 26, 140, 72, 6] }, 'gold'), tint({ r: [16, 26, 140, 72, 6] }, 'gold', 0.3), tint('M22 26H104L60 98H22A6 6 0 0 1 16 92V32A6 6 0 0 1 22 26Z', 'gold', 0.08), line({ r: [22.500, 32.500, 127, 59, 3] }, 'gold', W.fine),

@@ -53,6 +53,9 @@ const MOVED = [['squat', /\bsquat/], ['bench', /\bbench(?:[- ]?press)?\b/], ['de
 /** The movement that a text names, or null. */
 const moveIn = (t) => { const x = (typeof t === 'string' ? t : '').toLowerCase(), k = id(x); return one(k, MOVES) ?? one(OTHER[k.replace(/-/g, ' ')], MOVES) ?? MOVED.find(([, re]) => re.test(x))?.[0] ?? null; };
 
+/** How hard a muscle works, 0 to 1. Models also write 4 of 5, 9 of 10 or 95 of 100. */
+const hard = (v) => { const n = num(v); return n === null ? 1 : within(n > 10 ? n / 100 : n > 5 ? n / 10 : n > 1 ? n / 5 : n, 0.05, 1); };
+
 /** What each kind of part may say besides what they all may. */
 // Without a name, or with one that doesn't exist, what it says on it decides (seenIn). Otherwise a name this list doesn't have stays: the page may have a newer list, and otherwise draws a plain shape.
 const picture = (p) => known(p.of) ?? (id(p.of) || null), seenIn = (p) => known(p.of) ?? pick(p.label) ?? (id(p.of) || null), amount = (p) => ({ value: ref(p.value), unit: unitOf(p.unit) }), grown = (v) => (typeof v === 'number' ? within(v, 0, 1) : ref(v));
@@ -66,7 +69,7 @@ export const KINDS = {
   row: (p) => ({ values: list(p.values && typeof p.values === 'object' ? Object.values(p.values) : null).slice(0, 3).map((v) => mine(v) ?? num(v) ?? text(v, 22)), better: one(p.better, ['high', 'low', 'none']) ?? 'none', unit: unitOf(p.unit) }),
   branch: (p) => ({ under: id(p.under), of: seenIn(p) }),
   callout: (p) => ({ to: id(p.to), by: id(p.by) }),
-  muscle: (p) => { const m = muscle(p.name ?? p.of ?? '') ?? muscle(p.id ?? '') ?? muscle(p.label ?? ''); return m ? { name: m, level: within(p.level, 0.05, 1) ?? 1 } : null; },
+  muscle: (p) => { const m = muscle(p.muscle ?? '') ?? muscle(p.name ?? p.of ?? '') ?? muscle(p.id ?? '') ?? muscle(p.label ?? ''); return m ? { name: m, level: hard(p.level) } : null; },
   move: (p) => { const m = moveIn(p.of ?? p.name ?? p.label); return m && { of: m }; },
   curve: (p) => ({ sum: id(p.sum ?? p.value) || null }),
   series: (p) => { const m = mine({ data: p.data ?? p.name ?? p.of, days: p.days }); return m && { data: m.data, days: m.days, by: one(p.by, ['day', 'week', 'month']), draw: one(p.draw, ['line', 'bars']) }; },
@@ -77,6 +80,7 @@ export const KINDS = {
 };
 /** One part, or null. */
 function part(p, steps) {
+  if (p?.is === 'move' && muscle(p.muscle ?? '')) p = { ...p, is: 'muscle' }; // "is":"move","of":"squat","muscle":"quads" is what the squat does to the quads
   if (!p || typeof p !== 'object' || !has(KINDS, p.is)) return null; const own = KINDS[p.is](p), key = id(p.id ?? p.label); if (!own || !key) return null;
   const size = Array.isArray(p.size) ? spot(p.size) : within(p.size, 0.2, 16), st = Math.round(num(p.step) ?? 0);
   const out = only({ id: key, is: p.is, cue: text(p.cue, 40), label: text(p.label, 28), more: text(p.more, 200), tone: one(p.tone, TONES), motion: one(p.motion, MOTIONS), at: spot(p.at), size, depth: within(p.depth, 0, 2), ...own });
@@ -116,9 +120,11 @@ const fitting = (s) => { const main = s.parts.filter((p) => !['label', 'shape', 
 function bodied(raw) {
   // One figure is enough: when the scene brings its own after one was added here, its own stays, in the first one's place.
   const twice = raw.parts.filter((p) => p.is === 'move' && raw.parts.some((q) => q !== p && q.is === 'move' && q.of === p.of)), s = !twice.length ? raw : { ...raw, parts: raw.parts.flatMap((p) => (p === twice[0] ? [twice.at(-1)] : p.is === 'move' && p.of === twice[0].of ? [] : [p])) };
-  const mv = s.parts.find((p) => p.is === 'move')?.of ?? moveIn(s.title) ?? moveIn(s.steps.map((x) => x.say).join(' ')), works = WORKS[mv] ?? {}, seen = new Set(s.parts.filter((p) => p.is === 'muscle').map((p) => p.name)); if (!s.parts.some((p) => ['node', 'thing', 'branch', 'callout', 'layer'].includes(p.is)) && s.parts.some((p) => p.is === 'move')) return s;
-  const parts = s.parts.flatMap((p) => { if (!['node', 'thing', 'branch', 'callout', 'layer'].includes(p.is)) return [p]; const m = muscle(p.id) ?? muscle(p.label), { of, value, unit, under, to, by, count, grow, ...rest } = p; if (m && !seen.has(m)) { seen.add(m); const { tone, ...q } = rest; return [{ ...q, is: 'muscle', name: m, level: works[m] ?? 0.3 }]; } return m || moveIn(p.label) === mv ? [] : [p]; });
-  if (mv && !parts.some((p) => p.is === 'move')) parts.unshift({ id: parts.some((p) => p.id === mv) ? `the-${mv}` : mv, is: 'move', of: mv, step: s.done && !s.steps.length ? -1 : 0 }); return { ...s, parts };
+  const mv = s.parts.find((p) => p.is === 'move')?.of ?? moveIn(s.title) ?? moveIn(s.steps.map((x) => x.say).join(' ')), works = WORKS[mv] ?? {}, seen = new Set(s.parts.filter((p) => p.is === 'muscle').map((p) => p.name)); const parts = s.parts.map((p) => (p.is === 'muscle' && mv ? { ...p, level: works[p.name] ?? Math.min(p.level, 0.4) } : p)).flatMap((p) => { if (!['node', 'thing', 'branch', 'callout', 'layer'].includes(p.is)) return [p]; const m = muscle(p.id) ?? muscle(p.label), { of, value, unit, under, to, by, count, grow, ...rest } = p; if (m && !seen.has(m)) { seen.add(m); const { tone, ...q } = rest; return [{ ...q, is: 'muscle', name: m, level: works[m] ?? 0.3 }]; } return m || moveIn(p.label) === mv ? [] : [p]; });
+  if (mv && !parts.some((p) => p.is === 'move')) parts.unshift({ id: parts.some((p) => p.id === mv) ? `the-${mv}` : mv, is: 'move', of: mv, step: s.done && !s.steps.length ? -1 : 0 });
+  // Nothing came but the sentences: then the muscles that they name light up.
+  if (s.done && !parts.some((p) => p.is === 'muscle')) s.steps.forEach((x, i) => { for (const m of muscles(x.say)) if (!seen.has(m)) { seen.add(m); parts.push({ id: m, is: 'muscle', label: text(m.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()), 28), name: m, level: works[m] ?? 0.6, step: i }); } });
+  return { ...s, parts };
 }
 
 /** The top of a scene, without its parts. */
@@ -168,7 +174,7 @@ export function apply(s, line) {
   if (line.drop !== undefined) { const gone = new Set([line.drop].flat().map(id)); out = { ...out, parts: out.parts.filter((p) => !gone.has(p.id)), links: out.links.filter((l) => !gone.has(l.from) && !gone.has(l.to)) }; if (gone.has(out.focus)) delete out.focus; }
   if (line.set && typeof line.set === 'object') out = { ...out, dials: out.dials.map((d) => { const v = has(line.set, d.id) ? num(line.set[d.id]) : null; return v === null ? d : turned(d, v); }) };
   if (has(line, 'focus')) { const f = line.focus === null ? '' : id(line.focus); out = { ...out }; if (f && place(out, f)) out.focus = f; else delete out.focus; }
-  if (line.end === true) out = { ...out, done: true };
+  if (line.end === true) out = whole({ ...out, done: true });
   return out;
 }
 /** A slider on a new value. Asked for more than it has, it gets longer. `base` is where it began: what has grown is measured against that. */

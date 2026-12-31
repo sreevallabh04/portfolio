@@ -117,3 +117,15 @@ test('growth starts at nothing, even when the model lets the years begin at five
   const s = (min, max, form = 'grow') => clean({ head: undefined, title: 'x', form, dials: [{ id: 'years', label: 'Years', min, max, step: 1, value: Math.max(min, max / 2), unit: 'years', time: true }], sums: [{ id: 'paid', use: 'paid', with: { monthly: 1000, years: 'years' } }], steps: [{ say: 'It grows.' }], parts: [{ id: 'in', is: 'curve', sum: 'paid', step: 0 }] }).dials[0].min;
   assert.equal(s(5, 30), 0); assert.equal(s(1, 20), 0); assert.equal(s(0, 20), 0); assert.equal(s(25, 40), 25, 'an age is no beginning'); assert.equal(s(5, 30, 'flow'), 5);
 });
+
+test('a squat always shows its muscles, however the model puts them', () => {
+  const head = { title: 'The engine of a squat', form: 'body', steps: [{ say: 'The squat is an orchestra.' }, { say: 'Your quads absorb the descent.' }, { say: 'Your glutes and hamstrings drive you up.' }] };
+  const of = (parts) => clean({ ...head, parts, done: true }).parts.filter((p) => p.is === 'muscle').map((p) => [p.name, p.level]);
+  // as one model wrote it on 31 December: every muscle as a squat of its own, and none of them was drawn
+  assert.deepEqual(of([{ id: 'quads', is: 'move', of: 'squat', muscle: 'quads', level: 5, step: 1 }, { id: 'hams', is: 'move', of: 'squat', muscle: 'hamstrings', level: 3, step: 2 }]), [['quads', 1], ['hamstrings', 0.35]]);
+  const bare = apply(apply(start(), { head }), { end: true }).parts.filter((p) => p.is === 'muscle').map((p) => [p.name, p.level, p.step]); assert.deepEqual(bare, [['quads', 1, 1], ['hamstrings', 0.35, 2], ['glutes', 0.9, 2]], 'only sentences came');
+  assert.deepEqual(of([{ id: 'c', is: 'muscle', name: 'core', level: 9 }]), [['core', 0.4]], 'one that the exercise only holds still with is never the brightest');
+  const free = (level) => clean({ title: 'Your back', form: 'body', steps: [], parts: [{ id: 'l', is: 'muscle', name: 'lats', level }], done: true }).parts.find((p) => p.is === 'muscle').level;
+  assert.deepEqual([0.7, 4, 9, 95].map(free), [0.7, 0.8, 0.9, 0.95]);
+});
+test('notes are paper and not money', () => { const of = (x) => clean({ title: 'x', form: 'flow', steps: [], parts: [{ id: 'a', is: 'node', of: x }], done: true }).parts[0].of; assert.deepEqual([of('note'), of('notes'), of('chunks'), of('cash'), of('rupee note')], ['documents', 'documents', 'documents', 'cash', 'cash']); });
