@@ -82,7 +82,7 @@ body:has(.shown)::before { content: ''; position: fixed; inset: 0; z-index: -1; 
 .weeks .says { top: auto; }
 .shown .panel > details { margin: calc(var(--s1) * -1) 0 calc(var(--s1) * -1); }
 .shown summary { justify-self: start; width: max-content; color: var(--soft); font-size: var(--t1); font-weight: 500; }
-.shown .long { max-height: 300px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+.shown .panel .long { max-height: 300px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 .shown caption { text-align: left; font-size: var(--t1); color: var(--soft); padding-bottom: var(--s1); }
 .shown tr:first-child td { border: 0; }
 
