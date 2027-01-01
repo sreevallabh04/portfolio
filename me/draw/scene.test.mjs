@@ -135,3 +135,8 @@ test('the first sentence always has something to look at', () => {
   assert.deepEqual(step(clean({ title: 'x', form: 'flow', steps, parts: [{ id: 'a', is: 'node', step: 2 }, { id: 'b', is: 'node', step: 1, cue: 'first' }], done: true })), [2, 0]);
   assert.deepEqual(step(clean({ title: 'x', form: 'flow', steps, parts: [{ id: 'b', is: 'node', step: 1 }] })), [1], 'while it still comes in nothing moves');
 });
+
+test('a unit is said once, also when a model writes it behind a value that brings its own', () => {
+  const s = clean({ title: 'x', form: 'grow', dials: [{ id: 'years', label: 'Years', min: 0, max: 20, step: 1, value: 10, unit: 'years', time: true }, { id: 'monthly', label: 'Every month', min: 0, max: 9000, step: 500, value: 5000, unit: '₹' }], sums: [], steps: ['x'], parts: [{ id: 'a', is: 'label', label: 'A', step: 0 }], done: true }), v = values(s);
+  assert.equal(fill('After {years} years you put in {monthly} rupees.', v, s).replace(/\u00a0/g, ' '), 'After 10 years you put in ₹5,000.'); assert.equal(fill('After {years} years, {monthly} rupees.', v, s, 'speech'), 'After 10 years, 5,000 rupees.'); assert.equal(fill('Years and years ago', v, s), 'Years and years ago');
+});

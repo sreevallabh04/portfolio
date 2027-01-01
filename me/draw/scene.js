@@ -225,7 +225,9 @@ const unit = (s, k) => { const u = units(s).get(k); if (u !== undefined) return 
 /** One value the way it's read or said. */
 export const told = (s, vals, k, how = 'screen') => written(has(vals, k) ? vals[k] : NaN, unit(s, k), how);
 /** A text with its numbers in it. A number nobody knows leaves its place empty. */
-export const fill = (t, vals, s, how = 'screen') => String(t ?? '').replace(/\{([a-z0-9-]+)\}/g, (_, k) => (has(vals, k) ? told(s, vals, k, how).replace(/ /g, how === 'speech' ? ' ' : '\u00a0') : how === 'speech' ? '' : '–')).replace(/ {2,}/g, ' ').replace(/ ([,.!?])/g, '$1').trim();
+/** A model writes "after {years} years", and the value brings its unit along. */
+const ONCE = /\b(years?|months?|weeks?|days?|hours?|minutes?|kg|km|kilos|kilometres|rupees|percent)[ \u00a0]+\1\b/gi;
+export const fill = (t, vals, s, how = 'screen') => String(t ?? '').replace(/\{([a-z0-9-]+)\}/g, (_, k) => (has(vals, k) ? told(s, vals, k, how).replace(/ /g, how === 'speech' ? ' ' : '\u00a0') : how === 'speech' ? '' : '–')).replace(/ {2,}/g, ' ').replace(/ ([,.!?])/g, '$1').trim().replace(ONCE, '$1').replace(/%[ \u00a0]+percent\b/gi, '%').replace(/(₹[\d,.]+(?:[ \u00a0](?:lakh|crore))?)[ \u00a0]+rupees\b/gi, '$1');
 /** What Jarvis says, one sentence for each step. */
 export function spoken(s, data) { const v = values(s, {}, data); return s.steps.map((x) => fill(x.say, v, s, 'speech')); }
 
