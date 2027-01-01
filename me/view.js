@@ -304,7 +304,7 @@ export function make(v, h, d, { worked } = {}) {
   const bare = ({ m, all, facts, ...c }) => c, side = (c) => ({ t: "facts", name: c.word, of: c.facts });
   const table = first && first.points.some((p) => p.y) && { t: "table", name: `Latest: ${first.word.toLowerCase()}`, unit: first.unit, digits: first.clock ? 2 : first.digits, clock: first.clock, by: first.by, rows: first.points.filter((p) => p.y !== null && (p.y > 0 || !first.zero)).slice(-6).reverse() };
   const blocks = first ? [bare(first), first.facts.length ? side(first) : link || side(first), ...(second ? [bare(second), ...(first.facts.length || !link ? [link || side(second)] : [])] : []), ...charts.filter((c) => c !== first && c !== second).map(bare), ...lists, table].filter((b) => b && !(b.t === "facts" && !b.of.length)) : [...lists, ...charts.map(bare)];
-  return { say: lead.say, sub: lead.sub, when: during(v.from ? { from: a, to: past && d } : v, wanted, today), hero: sky(v, h, today), blocks: sized(blocks), link: link || null, told: told.map(({ k, say, sub }) => ({ k, say, sub })) };
+  return { say: lead.say, sub: lead.sub, when: during(v.from ? { from: a, to: past && d } : v, wanted, today), hero: sky(v, h, today), blocks: sized(blocks), link: link || null, told: told.map(({ k, say, sub }) => ({ k, say, sub })), facts: Object.fromEntries(charts.map((c) => [c.key, c.facts ?? []])) };
 }
 /** The short answer for a message: the headline, what's under it, and what the page says about the second thing. About `added` alone when something was put on it. */
 export function answer(page, added = []) {
