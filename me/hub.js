@@ -168,11 +168,11 @@ export const everything = async () => {
   const { data } = await db.auth.getSession(), whole = await fetch(at('/export'), { headers: { authorization: `Bearer ${data.session?.access_token}` } }).catch(() => null);
   if (whole?.ok) return whole.json();
   const out = { saved: new Date().toISOString() };
-  for (const t of ['workouts', 'foods', 'meals', 'measures', 'habits', 'goals', 'items', 'money', 'merchants', 'budgets', 'studies', 'pages', 'people', 'targets', 'plan_changes', 'coach', 'coach_notes']) {
+  for (const t of ['workouts', 'foods', 'meals', 'measures', 'habits', 'goals', 'items', 'money', 'merchants', 'budgets', 'studies', 'pages', 'people', 'reels', 'targets', 'plan_changes', 'coach', 'coach_notes']) {
     out[t] = [];
     for (let from = 0; ; from += 1000) {
       const r = await db.from(t).select('*').order(t === 'coach_notes' ? 'workout' : 'id').range(from, from + 999);
-      if (t === 'merchants' && missing(r)) break; // the newest table, which the database may not have yet
+      if (['merchants', 'reels'].includes(t) && missing(r)) break; // the newest table, which the database may not have yet
       const page = ok(r); out[t].push(...page);
       if (page.length < 1000) break;
     }

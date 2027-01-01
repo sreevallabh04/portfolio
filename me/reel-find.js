@@ -17,7 +17,7 @@ const SMALL = new Set(("a an the my me i you your it its is are was were be been
 const plain = (t) => String(t ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/['\u2019]s\b/g, "");
 /** A word without its ending, so that "lamps", "lamp" and "squats", "squatting" meet. */
 const stem = (w) => (w.length > 5 && /(?:tting|nning|pping)$/.test(w) ? w.slice(0, -4) : w.length > 5 && w.endsWith("ing") ? w.slice(0, -3) : w.length > 4 && w.endsWith("ies") ? `${w.slice(0, -3)}y` : w.length > 4 && /(?:ches|shes|xes|sses)$/.test(w) ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") && !/(?:ss|us|is)$/.test(w) ? w.slice(0, -1) : w);
-export const wordsOf = (t) => (plain(t).match(/[\p{L}\p{N}]+/gu) ?? []).map(stem);
+export const wordsOf = (t) => (plain(t).match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).map(stem);
 const meaning = (w) => MEANS.get(w) ?? [];
 /** One letter wrong, missing, too many or swapped. Only for longer words, where that isn't another word. */
 export function close(a, b) {
@@ -34,11 +34,11 @@ export function wanted(said, { known = CATEGORIES, today }) {
   if (when) { const d = daysOf(when[0], today); if (d) { out.from = d.from; out.to = d.to < today ? d.to : today; t = t.replace(when[0], " "); } }
   out.many = Boolean(m || out.from) || /\b(?:reels|ideas|videos|tips|posts|all|list|everything|what (?:did|have) i|which ones?|any)\b/i.test(t);
   const low = ` ${wordsOf(t).join(" ")} `; for (const c of [...known].sort((a, b) => b.length - a.length)) { const w = wordsOf(c).join(" "); if (w && low.includes(` ${w} `)) { out.category = c; break; } }
-  const own = new Set(out.category ? wordsOf(out.category) : []); for (const x of plain(t).match(/[\p{L}\p{N}]+/gu) ?? []) { const w = stem(x); if (!SMALL.has(x) && !SMALL.has(w) && !own.has(w) && (w.length > 1 || /\d/.test(w)) && !out.find.includes(w)) { out.find.push(w); out.words.push(x); } }
+  const own = new Set(out.category ? wordsOf(out.category) : []); for (const x of plain(t).match(/[\p{L}\p{M}\p{N}]+/gu) ?? []) { const w = stem(x); if (!SMALL.has(x) && !SMALL.has(w) && !own.has(w) && (w.length > 1 || /\d/.test(w)) && !out.find.includes(w)) { out.find.push(w); out.words.push(x); } }
   return out;
 }
 
-const list = (v) => (Array.isArray(v) ? v : []);
+const list = (v) => (Array.isArray(v) ? v.filter((x) => x !== null && x !== undefined) : []);
 const parts = (r) => [[6, r.title], [5, list(r.tags).join(" ")], [4, r.category], [4, list(r.things).map((x) => x.name).join(" ")], [5, r.creator], [4, r.note], [3, r.summary], [2, [...list(r.points), ...list(r.steps)].join(" ")], [1, [r.caption, r.seen, r.heard].join(" ").slice(0, 6000)]];
 /** The prices a reel names, in rupees. */
 export const pricesOf = (r) => list(r.things).map((x) => Number(x.price)).filter((n) => n > 0);
