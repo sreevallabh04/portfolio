@@ -88,7 +88,8 @@ function kit(s, { w, h, at = {}, data }) {
       const p0 = [ax + va[0] * ta, ay + va[1] * ta], p3 = [bx + vb[0] * tb, by + vb[1] * tb], q = Math.hypot(p3[0] - p0[0], p3[1] - p0[1]) * 0.36; c = [p0, [p0[0] + va[0] * q, p0[1] + va[1] * q], [p3[0] + vb[0] * q, p3[1] + vb[1] * q], p3];
     }
     const e = [0, 0, c[3][0] - c[2][0], c[3][1] - c[2][1]], steps = [byId.get(l.from)?.step ?? -1, byId.get(l.to)?.step ?? -1]; items.push({ t: 'link', key: `${l.from}>${l.to}`, id: null, ends: [l.from, l.to], step: l.step ?? Math.max(...steps), c, d: bez(c), tip: [r1(c[3][0]), r1(c[3][1]), r1((Math.atan2(e[3], e[2]) * 180) / Math.PI)], tone: o.tone ?? l.tone ?? 'mint', flow: l.flow ?? false, thin: o.thin, dash: o.dash });
-    for (let i = 1; i < 14; i++) { const [x, y] = along(c, i / 14); solid.push({ w0: 9, box: { x: x - 6, y: y - 6, w: 12, h: 12 } }); } solid.push({ w0: 8, box: around(c[3][0], c[3][1], 12) });
+    for (let i = 0; i < 14; i++) { const [x, y] = along(c, i / 14); // from where it leaves, so that no name stands on its beginning
+      solid.push({ w0: 9, box: { x: x - 6, y: y - 6, w: 12, h: 12 } }); } solid.push({ w0: 8, box: around(c[3][0], c[3][1], 12) });
     if (l.label) { const [x, y] = along(c, 0.5); later.push({ p: { id: null, key: `${l.from}>${l.to}` }, ends: [l.from, l.to], step: l.step ?? Math.max(...steps), box: { x: x - 3, y: y - 3, w: 6, h: 6 }, sides: o.sides ?? ['above', 'below', 'right', 'left', 'nw', 'se'], o: { size: size.small, weight: 400, tone: 'soft', width: 150 * u, gap: 12 }, t: text(l.label), sub: '' }); } return c;
   };
   const decor = (o) => items.push({ id: null, ...o, decor: true });
@@ -107,7 +108,7 @@ function flow(c) {
   if (up) {
     // On a tall screen it winds down, with the words on the side that's free.
     const list = [...Array(cols)].map((_, r) => nodes.filter((_p, i) => rank[i] === r)), rh = A.h / cols, sz = Math.min(rh * (cols > 4 ? 0.7 : 0.66), A.w * 0.42);
-    list.forEach((l, r) => l.forEach((p, k) => { const one = l.length === 1, left = r % 2 === 0, x = one ? mid(A.x0, A.x1, left ? 0.24 : 0.76) : mid(A.x0, A.x1, (k + 0.5) / l.length), y = A.y0 + rh * (r + 0.5) - (one ? 0 : rh * 0.12); box[at.get(p.id)] = c.pic(p, x, y, one ? sz : Math.min(sz * 0.8, (A.w / l.length) * 0.7), one ? sz : sz * 0.72); name(p, box[at.get(p.id)], one ? (left ? ['right', 'below'] : ['left', 'below']) : ['below'], one ? A.w * 0.46 : A.w / l.length - 12); }));
+    list.forEach((l, r) => l.forEach((p, k) => { const one = l.length === 1, left = r % 2 === 0, x = one ? mid(A.x0, A.x1, left ? 0.24 : 0.76) : mid(A.x0, A.x1, (k + 0.5) / l.length), y = A.y0 + rh * (r + 0.5) - (one ? 0 : rh * 0.12); box[at.get(p.id)] = c.pic(p, x, y, one ? sz : Math.min(sz * 0.8, (A.w / l.length) * 0.7), one ? sz : sz * 0.72); name(p, box[at.get(p.id)], one ? (left ? ['right', 'above', 'below'] : ['left', 'above', 'below']) : r < cols - 1 ? ['above', 'below'] : ['below'], one ? A.w * 0.46 : A.w / l.length - 12); }));
   } else if (chain && n > 5) {
     const top = Math.ceil(n / 2), rh = A.h / 2, cw = A.w / top, sz = Math.min(cw * 0.6, rh * 0.66); row = (i) => (i < top ? 0 : 1);
     nodes.forEach((p, i) => { const r = row(i), k = r ? n - 1 - i + (2 * top - n) * 0.5 : i, x = A.x0 + cw * (k + 0.5), y = A.y0 + rh * (r + 0.43) + (k % 2 ? 10 : -10) * u; box[i] = c.pic(p, x, y, sz, sz); name(p, box[i], ['below', 'above', 'right', 'left'], cw - 24); });
