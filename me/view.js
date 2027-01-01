@@ -275,7 +275,7 @@ function time(v, h, d, today) {
   const k = v.show[0], m = metric(k), days = m ? daily(m, h).filter((p) => p.x <= d) : [], enough = (n) => days.filter((p) => p.x > shift(d, -n)).length >= 3;
   let wanted = v.days ?? (k.startsWith(LIFT) || k === "records" ? 180 : v.by === "week" ? 84 : v.by === "month" ? 365 : 30); if (m?.food) { if (!v.days && !v.by && !enough(30) && days.some((p) => p.x > shift(d, -60))) wanted = 60; } else if (!v.days && days.length && !enough(wanted)) wanted = [30, 90, 180, 365].find((n) => n >= wanted && enough(n)) ?? (enough(400) ? 400 : [wanted, 90, 180, 365, 400].find((n) => n >= wanted && days.at(-1).x > shift(d, -n)) ?? wanted);
   if (v.by === "week" && wanted % 7 === 0) return { wanted, a: shift(START.week(d), 7 - wanted) };
-  if (v.by === "month" && (wanted === 365 || wanted % 30 === 0)) { let s = START.month(d); for (let i = Math.round(wanted / 30.4) - 1; i > 0; i--) s = START.month(shift(s, -1)); return { wanted, a: s }; }
+  if (v.by === "month" && (wanted === 365 || wanted % 30 === 0)) return { wanted, a: START.month(shift(d, 1 - wanted)) }; // whole months, and never fewer days than were asked for: on the 1st, this month is only a day
   return { wanted, a: shift(d, 1 - wanted) };
 }
 
@@ -283,7 +283,13 @@ function time(v, h, d, today) {
  * Everything on the page, worked out: { say, sub, when, hero, blocks }. h is the owner's data as the dashboard loads it, d is today.
  * worked: sets per muscle, for whoever has the list of muscles.
  */
-export function make(v, h, d, { worked } = {}) {
+export function make(v, h, d, o = {}) {
+  const page = made(v, h, d, o), bare = (p) => p.blocks.every((b) => (b.t === "chart" || b.t === "rank" ? b.empty : b.t !== "link")), few = { week: 14, month: 31 }[v.span];
+  // On the first days of a month nothing may be there yet. The weeks before say more than an empty page.
+  if (!few || between(START[v.span](d), d) > 2 || !bare(page)) return page; const { span, ...rest } = v, wide = made({ ...rest, days: few }, h, d, o); if (bare(wide)) return page;
+  wide.sub = `Nothing is logged this ${span} yet, so these are the last ${few} days. ${wide.sub}`.trim(); return wide;
+}
+function made(v, h, d, { worked } = {}) {
   const today = d; if (v.to && v.to < d) d = v.to; const past = d < today, { wanted, a } = time(v, h, d, today), floor = shift(today, -59), GONE = "A page only looks at food from the last 60 days.";
   const charts = [], lists = [], told = [];
   for (const k of v.show) {
@@ -291,7 +297,7 @@ export function make(v, h, d, { worked } = {}) {
     if (!m) { const l = LISTS[k], of = l.of(h, (x) => x >= from && x <= d, { worked }), empty = of.length ? null : gone ? GONE : `Nothing logged ${when}. To start, ${l.how}.`; lists.push({ t: "rank", key: k, name: l.name, unit: l.unit, digits: l.digits, when, of, empty }); told.push({ k, say: of.length ? l.told(of) : `Nothing to show for ${l.name.toLowerCase()} ${when}.`, sub: of.length > 1 ? `Then ${of.slice(1, 3).map((x) => `${x.name} (${l.unit === "₹" ? `₹${say(x.y, 0)}` : `${say(x.y, l.digits)} ${l.unit}`}${x.set ? `, heaviest set ${x.set}` : ""})`).join(" and ")}, ${when}.` : empty ?? "", facts: [] }); continue; }
     const draws = v.draw?.[k] ?? (m.bars ? "bars" : "line"), by = v.by ?? (draws === "bars" ? (len <= 31 ? "day" : len <= 200 ? "week" : "month") : "day"), days = daily(m, h).filter((p) => p.x <= d), now = days.filter((p) => p.x >= from);
     const all = steps(m, days, from, d, by), points = draws === "bars" ? all : all.filter((p) => p.y !== null), goal = m.goal && h.targets?.[m.goal] ? h.targets[m.goal] * (m.by ?? 1) : null;
-    const before = shift(from, -len), was = days.length && days[0].x <= before ? sum(days.filter((p) => p.x >= before && p.x < from).map((p) => p.y)) : null, t = tell(m, { days, now, was, points, by, goal, when, from, d, past }), logged = points.filter((p) => p.y !== null && (p.y > 0 || !m.zero));
+    const before = shift(from, -len), then = days.filter((p) => p.x >= before && p.x < from), was = days.length && days[0].x <= before && then.length && then[0].x <= shift(before, Math.ceil(len / 3)) ? sum(then.map((p) => p.y)) : null, t = tell(m, { days, now, was, points, by, goal, when, from, d, past }), logged = points.filter((p) => p.y !== null && (p.y > 0 || !m.zero));
     const best = m.kind === "peak" && logged.length > 1 ? logged.find((p) => p.y === (m.less ? Math.min : Math.max)(...logged.map((x) => x.y))) : null, last = logged.at(-1), marks = [...new Set([best, last])].filter(Boolean).map((p) => ({ x: p.x, y: p.y, say: m.write ? m.write(p.y) : say(p.y, m.digits) }));
     if (m.times && now.length) { const s = heaviest(h, k.slice(LIFT.length), (x) => x >= from && x <= d); if (s) t.sub += ` The heaviest set was ${s.say}, on ${pretty(s.day)}.`; }
     if (gone) t.sub = GONE; if (past) for (const p of points) delete p.part;

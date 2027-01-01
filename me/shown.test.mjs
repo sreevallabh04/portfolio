@@ -98,3 +98,13 @@ test('an estimate is never told as a weight that was lifted', () => {
   const all = (p) => `${p.say} ${p.sub ?? p.subs ?? ''}`, list = shown({ show: ['records'], days: 30 }, own, d), one = shown({ show: ['lift:Bench Press (Barbell)'], days: 30 }, own, d);
   assert.match(list.say, /^Your highest estimated one-rep max is \d+ kg, on Bench Press \(Barbell\)\. The heaviest set was 100 kg for 3\./); assert.match(all(one), /The heaviest set was 100 kg for 3, on 25 Dec\./);
 });
+
+test('on the first days of a month a page shows the weeks before, and says so', async () => {
+  const v = await import('./view.js'), set = (day, kg) => ({ id: day, title: 'Push', started: `${day}T07:00:00`, ended: `${day}T08:00:00`, exercises: [{ name: 'Bench Press (Barbell)', sets: [{ kg, reps: 5, type: 'normal' }] }] });
+  const log = { workouts: [set('2026-12-29', 90), set('2026-12-18', 92.5), set('2026-07-06', 80)], foods: [], measures: [], habits: [], money: [], studies: [], items: [], targets: {} }, page = (d, x) => v.make(v.clean({ show: ['bench press'], ...x }, log), log, d, {});
+  const one = page('2027-01-01', { span: 'month' }); assert.match(one.sub, /^Nothing is logged this month yet, so these are the last 31 days\. /); assert.match(one.say, /estimated bench press max/); assert.match(one.when, /31 days/);
+  assert.match(page('2027-01-09', { span: 'month' }).say, /^Nothing to show for bench press this month/, 'later in the month an empty month is the answer'); assert.doesNotMatch(page('2026-12-30', { span: 'month' }).sub, /Nothing is logged/);
+  // Six months in months are never fewer than 180 days, and a log that began halfway isn't compared with the time before.
+  const months = v.make(v.clean({ show: ['workouts'], days: 180, by: 'month' }, log), log, '2027-01-01', {}); assert.match(months.say, /^You trained 3 times in the last 6 months/); assert.equal(months.blocks.find((b) => b.t === 'chart').points.length, 7);
+  const late = { ...log, workouts: [...log.workouts, set('2025-09-08', 40)] }; assert.doesNotMatch(v.answer(v.make(v.clean({ show: ['workouts'], days: 120, by: 'month' }, late), late, '2027-01-01', {})), /than in the same time before/);
+});
