@@ -284,7 +284,7 @@ function time(v, h, d, today) {
  * worked: sets per muscle, for whoever has the list of muscles.
  */
 export function make(v, h, d, o = {}) {
-  const page = made(v, h, d, o), bare = (p) => p.blocks.every((b) => (b.t === "chart" || b.t === "rank" ? b.empty : b.t !== "link")), few = { week: 14, month: 31 }[v.span];
+  const page = made(v, h, d, o), bare = (p) => p.blocks.every((b) => (b.t !== "chart" && b.t !== "rank") || b.empty), few = { week: 14, month: 31 }[v.span];
   // On the first days of a month nothing may be there yet. The weeks before say more than an empty page.
   if (!few || between(START[v.span](d), d) > 2 || !bare(page)) return page; const { span, ...rest } = v, wide = made({ ...rest, days: few }, h, d, o); if (bare(wide)) return page;
   wide.sub = `Nothing is logged this ${span} yet, so these are the last ${few} days. ${wide.sub}`.trim(); return wide;
