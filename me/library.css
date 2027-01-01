@@ -1,0 +1,128 @@
+/* The reel library. me.css comes after this file, so what it also sets needs two names here. */
+/* The menu on a wide screen: all sections share its height, however many there are, and it only scrolls once they can't be 44 px high any more. */
+@media (min-width: 900px) { nav[aria-label='Sections'] a:not(.more) { flex: 0 1 58px; min-height: 44px; } }
+
+.say.lib-ask { max-width: 720px; margin-bottom: 14px; }
+.lib-ask.say form { padding-left: 18px; }
+.lib-ask .icon { color: var(--soft); }
+.lib-ask.say input { padding: 0 6px; outline: none; }
+.lib-ask form:has(input:focus-visible) { outline: 2px solid var(--mint); outline-offset: 2px; }
+.lib-ask input::-webkit-search-cancel-button { display: none; }
+.lib-ask.say form button { flex: none; width: 48px; padding: 0; }
+.lib-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lib-chips .chip { min-width: 44px; max-width: 100%; justify-content: center; white-space: normal; overflow-wrap: anywhere; text-align: left; background: var(--glass); box-shadow: 0 0 0 1px var(--line); font-variant-numeric: tabular-nums; }
+.lib-chips .chip span { color: var(--ink); }
+.lib-chips .chip[aria-pressed='true'] { background: #12564a; color: #b9f5e9; }
+.lib-chips .lib-rest { color: var(--mint); }
+.lib-chips:not(.all) > :nth-child(n + 17):not(.lib-rest, [aria-pressed='true']) { display: none; }
+@media (max-width: 719px) { .lib-chips:not(.all) > :nth-child(n + 6):not(.lib-rest, [aria-pressed='true']) { display: none; } }
+@media (min-width: 720px) { .lib-rest.narrow { display: none; } }
+.lib-line { margin: 14px 2px; color: var(--soft); }
+.lib-line:empty { margin: 14px 0 0; }
+
+/* A piece of the night sky, with the category as a constellation */
+.lib-sky { flex: none; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 16px; background: radial-gradient(1px 1px at 18% 22%, #cfe6ee, transparent), radial-gradient(1px 1px at 82% 34%, #8fb4c4, transparent), radial-gradient(1px 1px at 64% 12%, #cfe6ee, transparent), radial-gradient(1px 1px at 10% 66%, #8fb4c4, transparent), radial-gradient(110% 62% at 62% 112%, rgba(94, 234, 212, 0.42), transparent 72%), linear-gradient(#0a1426, #0b2029); box-shadow: inset 0 0 0 1px rgba(160, 220, 230, 0.16); }
+.lib-sky svg { width: 78%; height: 78%; overflow: visible; }
+.lib-sky polyline { fill: none; stroke: #9adfd3; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
+.lib-sky circle { fill: #f4f8f7; }
+
+.lib-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+/* No blur behind them: there can be hundreds, and scrolling has to stay smooth. */
+.panel.lib-card { position: relative; grid-template-rows: auto 1fr auto; gap: 12px; background: rgba(12, 19, 25, 0.88); backdrop-filter: none; transition: background-color 140ms; }
+.lib-head { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 4px 14px; align-items: center; }
+.lib-head small { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 2px; }
+.lib-card h2 { font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; text-wrap: pretty; }
+.lib-card h2 a { text-decoration: none; }
+.lib-card h2 a::after { content: ''; position: absolute; inset: 0; border-radius: 20px; }
+.lib-card h2 a:focus-visible { outline: none; }
+.lib-card h2 a:focus-visible::after { outline: 2px solid var(--mint); outline-offset: 2px; }
+.lib-card > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; font-size: 15px; color: #d5e2e0; }
+.lib-foot { display: grid; gap: 8px; }
+.lib-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.lib-mark { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 10px; border-radius: 9px; background: var(--fill); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.lib-mark.yes { background: rgba(94, 234, 212, 0.16); color: var(--mint); }
+.lib-mark.no { background: none; box-shadow: inset 0 0 0 1px var(--edge); color: var(--soft); }
+.lib-mark.care { background: rgba(245, 204, 104, 0.13); color: #ffe6ab; }
+.lib-price { font-size: 14px; font-weight: 550; font-variant-numeric: tabular-nums; }
+.lib-more { display: flex; width: 100%; max-width: 320px; margin: 16px auto 0; }
+.panel.lib-none { justify-items: start; max-width: 640px; }
+.lib-none p { overflow-wrap: anywhere; }
+.lib-none .step, .lib-one .step { flex-wrap: wrap; }
+.panel.lib-empty { grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; max-width: 640px; padding: 24px; }
+.lib-empty .lib-sky { width: 84px; height: 84px; }
+.lib-empty h2 { margin-bottom: 8px; font-size: 20px; }
+.lib-empty p + p { margin-top: 6px; }
+@media (max-width: 480px) { .panel.lib-empty { grid-template-columns: minmax(0, 1fr); } }
+
+/* One reel */
+.lib-one > header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 20px; }
+.lib-one > header > div { display: grid; gap: 10px; min-width: 0; }
+.lib-one > header > div > p { color: var(--soft); font-size: 15px; overflow-wrap: anywhere; }
+.lib-one h1 { max-width: 26ch; font-size: clamp(27px, 3vw, 40px); overflow-wrap: anywhere; }
+.lib-one h1:focus { outline: none; }
+.lib-one .panel > header button { margin: -13px -8px -13px 0; }
+.lib-one h3 { margin: 4px 0 -4px; font-size: 14px; font-weight: 500; color: var(--soft); }
+.lib-does { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; }
+.lib-does > span { display: flex; flex-wrap: wrap; }
+.lib-does .solid { overflow-wrap: anywhere; }
+@media (max-width: 719px) { .lib-one > header { grid-template-columns: 64px minmax(0, 1fr); gap: 10px 14px; align-items: center; } .lib-one > header > div { display: contents; } .lib-one > header > div > :not(p) { grid-column: 1 / -1; } .lib-one > header .lib-sky { width: 64px; height: 64px; border-radius: 17px; } }
+@media (max-width: 480px) { .lib-does .solid { width: 100%; } .lib-does > span { margin-left: -8px; } }
+@media (min-width: 720px) { .lib-one > header { grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; } .lib-one > header .lib-sky { width: 148px; height: 148px; border-radius: 30px; } }
+.lib-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 900px) { .lib-two { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } }
+.lib-one .panel p, .lib-one .panel li { max-width: 70ch; overflow-wrap: anywhere; }
+.lib-text { white-space: pre-line; }
+.lib-lead { font-size: 20px; line-height: 1.42; font-weight: 350; text-wrap: pretty; }
+.lib-points { display: grid; gap: 8px; }
+.lib-points li { position: relative; padding-left: 20px; }
+.lib-points li::before { content: ''; position: absolute; left: 3px; top: 0.56em; width: 6px; height: 6px; border-radius: 50%; background: var(--mint); }
+.lib-steps { display: grid; gap: 12px; counter-reset: step; }
+.lib-steps li { position: relative; min-height: 30px; padding: 3px 0 0 44px; counter-increment: step; }
+.lib-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(154, 223, 211, 0.6); font-size: 15px; font-variant-numeric: tabular-nums; }
+.lib-steps li:not(:last-child)::after { content: ''; position: absolute; left: 15px; top: 30px; bottom: -12px; width: 1px; background: rgba(154, 223, 211, 0.4); }
+.lib-one .panel .lib-things li { display: flex; align-items: center; gap: 8px 14px; max-width: none; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--line); }
+.lib-one .panel .lib-things li:first-child { border: 0; }
+.lib-things li > div { flex: 1; min-width: 0; }
+.lib-things strong { white-space: nowrap; }
+@media (max-width: 480px) { .lib-one .panel .lib-things li:has(a) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; } .lib-things li:has(a) a { grid-area: 1 / 2 / span 2 / 3; } .lib-things li:has(a):not(:has(strong)) a { grid-row: 1; } .lib-things li:has(a) strong { grid-area: 2 / 1; } }
+.lib-doubts ul { display: grid; gap: 12px; }
+.lib-doubts li { display: grid; gap: 2px; padding-left: 14px; border-left: 2px solid var(--gold); }
+.lib-use { display: grid; gap: 10px; }
+.lib-use .step button[aria-expanded='true'] { background: rgba(94, 234, 212, 0.18); color: var(--mint); }
+.lib-use form label:first-child { grid-column: 1 / -1; }
+.lib-used { display: grid; gap: 8px; }
+.lib-used li { display: flex; gap: 10px; }
+.lib-used li > .icon { margin-top: 3px; color: var(--mint); }
+.lib-used span { min-width: 0; }
+form.lib-pen.lib-pen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.lib-pen textarea { display: block; padding: 12px 14px; line-height: 1.5; resize: vertical; field-sizing: content; }
+.lib-pen .step { gap: 8px; }
+.lib-move.panel, .lib-sure.panel { max-width: 760px; margin-bottom: 16px; }
+.lib-move .chip { background: var(--fill); }
+.lib-move form { max-width: 460px; grid-template-columns: minmax(0, 1fr) auto; }
+.lib-yes { background: rgba(255, 154, 146, 0.16); color: var(--bad); }
+.lib-said details { border-top: 1px solid var(--line); }
+.lib-said header + details { border: 0; }
+.lib-said .lib-text { max-height: 50svh; overflow-y: auto; padding-bottom: 12px; color: #d5e2e0; }
+.lib-done { position: fixed; z-index: 3; left: 16px; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 460px; margin: auto; padding: 6px 6px 6px 18px; border-radius: 16px; background: #f1f6f4; color: #0b1216; font-weight: 600; }
+.lib-done span { min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
+.lib-done button { flex: none; background: #0b1216; color: #f1f6f4; }
+/* Something else the page has to say stands over it, so that Undo can be reached. */
+main:has(.lib-done) ~ .toast { bottom: calc(144px + env(safe-area-inset-bottom)); }
+@media (min-width: 900px) { .lib-done { bottom: 24px; } main:has(.lib-done) ~ .toast { bottom: 92px; } }
+
+@media (hover: hover) {
+  .panel.lib-card:hover { background: rgba(28, 41, 50, 0.94); }
+  .lib-chips .chip:hover:not([aria-pressed='true']) { background: #1b262e; }
+  .lib-done button:hover:not(:disabled) { background: #2a343a; }
+  .lib-yes:hover:not(:disabled) { background: rgba(255, 154, 146, 0.28); }
+}
+/* While Jarvis reads a reel, its stars get connected. That is drawn anew for every frame, so in the list, which has to scroll smoothly, they only glow. */
+.lib-card .waits polyline { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .lib-card .waits svg { animation: lib-glow 1400ms ease-in-out infinite alternate; }
+  .lib-one .waits polyline { stroke-dasharray: 1; animation: lib-connect 2600ms ease-in-out infinite alternate; }
+  .lib-one .waits circle { animation: lib-glow 1300ms calc(var(--n) * 170ms) ease-in-out infinite alternate; }
+}
+@keyframes lib-connect { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes lib-glow { from { opacity: 0.35; } }

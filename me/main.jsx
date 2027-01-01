@@ -7,6 +7,7 @@ import { Drawing, feed, openSaved } from './draw';
 import { Chart, Form, Icon, Panel, Row, Top } from './parts';
 import { Goals } from './goals';
 import { Learn } from './learn';
+import { Library } from './library';
 import { Money } from './money';
 import { rupees } from './spend';
 import { Pages, keepDrawing } from './pages';
@@ -159,12 +160,12 @@ function Consent({ id }) {
 }
 
 const More = () => (
-  <><Top title="More" /><div className="menu">{[['food', 'Food', 'Averages, planned meals and sleep'], ['money', 'Money', 'What you spend, and your budgets'], ['learn', 'Learn', 'What you’re learning, and time studied'], ['goals', 'Goals', 'Goals, career wins, tasks and notes'], ['life', 'Life', 'The people who matter'], ['pages', 'Pages', 'Pages you or Jarvis made'], ['setup', 'Setup', 'Devices, AI apps, targets, backup and undo']].map(([k, t, sub]) => <a key={k} href={`#${k}`}><i><Icon of={k} /></i><span><strong>{t}</strong><small>{sub}</small></span><Icon of="next" size={20} /></a>)}</div></>
+  <><Top title="More" /><div className="menu">{[['food', 'Food', 'Averages, planned meals and sleep'], ['money', 'Money', 'What you spend, and your budgets'], ['learn', 'Learn', 'What you’re learning, and time studied'], ['library', 'Library', 'What your saved reels taught you'], ['goals', 'Goals', 'Goals, career wins, tasks and notes'], ['life', 'Life', 'The people who matter'], ['pages', 'Pages', 'Pages you or Jarvis made'], ['setup', 'Setup', 'Devices, AI apps, targets, backup and undo']].map(([k, t, sub]) => <a key={k} href={`#${k}`}><i><Icon of={k} /></i><span><strong>{t}</strong><small>{sub}</small></span><Icon of="next" size={20} /></a>)}</div></>
 );
 
-// On a phone the last seven sit behind More. A wide screen shows them all and has no More.
-const TABS = { today: ['Today', Today], week: ['Week', Week], training: ['Training', Training], coach: ['Coach', Coach], food: ['Food', Food], money: ['Money', Money], learn: ['Learn', Learn], goals: ['Goals', Goals], life: ['Life', Life], pages: ['Pages', Pages], setup: ['Setup', Setup], more: ['More', More] };
-const LATER = ['food', 'money', 'learn', 'goals', 'life', 'pages', 'setup'];
+// On a phone the last eight sit behind More. A wide screen shows them all and has no More.
+const TABS = { today: ['Today', Today], week: ['Week', Week], training: ['Training', Training], coach: ['Coach', Coach], food: ['Food', Food], money: ['Money', Money], learn: ['Learn', Learn], library: ['Library', Library], goals: ['Goals', Goals], life: ['Life', Life], pages: ['Pages', Pages], setup: ['Setup', Setup], more: ['More', More] };
+const LATER = ['food', 'money', 'learn', 'library', 'goals', 'life', 'pages', 'setup'];
 const here = () => { const [tab, arg] = window.location.hash.slice(1).split('/'); return tab === 'draw' && arg ? { tab: 'today', draw: arg } : { tab: TABS[tab] ? tab : 'today', arg }; };
 
 function App() {

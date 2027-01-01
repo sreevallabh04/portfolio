@@ -137,6 +137,7 @@ export const load = async () => {
     studies: whole(() => db.from('studies').select('*').gte('day', shift(d, -400)).order('day', { ascending: false })),
     pages: db.from('pages').select('*').order('title'),
     people: db.from('people').select('*').order('name'),
+    reels: whole(() => db.from('reels').select('id,key,link,creator,came,at,state,note,category,title,summary,points,steps,things,fits,suits,next,doubts,tags,also,used').order('at', { ascending: false })), // what was said in them is long, so library.jsx asks for that
     targets: db.from('targets').select('*'),
     plan: db.from('gym_plan').select('at,note,days'),
     asked: db.from('plan_changes').select('*').order('made'),
@@ -144,7 +145,7 @@ export const load = async () => {
     changes: changes(30),
   };
   // These are newer than the rest, so the page also opens while the database doesn't have them yet.
-  const late = (k, r) => (['plan', 'asked', 'budgets', 'studies', 'pages'].includes(k) && missing(r) ? [] : ok(r));
+  const late = (k, r) => (['plan', 'asked', 'budgets', 'studies', 'pages', 'reels'].includes(k) && missing(r) ? [] : ok(r));
   const [bank, ...rows] = await Promise.all([statement(), ...Object.entries(q).map(async ([k, v]) => [k, late(k, await v)])]);
   const got = Object.fromEntries(rows); got.statement = bank;
   got.targets = Object.fromEntries(got.targets.map((t) => [t.key, Number(t.value)])); got.upTo = upTo; got.at = Date.now(); // so that it's known how old a time in it was
